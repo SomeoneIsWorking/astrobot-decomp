@@ -1,0 +1,8 @@
+# The player's own game files and anything derived from them; never committed.
+/game/
+# Long-lived ignored inputs and derived assets (Ghidra projects, decompiled output).
+/env-assets/
+/scratch/
+/.venv/
+__pycache__/
+*.pyc

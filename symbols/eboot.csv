@@ -1,0 +1,9 @@
+address,kind,name,note
+0x006e65f20,function,boot_parse_args,"boot sequence: reads the engine's arguments (app0/args.txt) and picks the start state; entry from a prologue scan, not yet confirmed by analysis"
+0x006e79450,function,start_level,"logs `[%d:%02d] StartLevel %s : Heap Used`; entry from a prologue scan"
+0x006e67260,function,play_continue,"logs `Playing: %s, Continue: %s` at boot; entry from a prologue scan"
+0x0073e5ab1,code,drs_apply_level,"`add r14d,[rbx+8]; mov [rbx+0xC],r14d`: applied DRS level = base + step, clamped to 0..4 after"
+0x0073e5ae0,function,drs_min_step,"returns the lowest step the DRS controller may drop to"
+0x00ee2dbb8,data,g_boot_args,"pointer: argc at +0xf8 (int), argv at +0x100 (char*[])"
+0x00ee2dbb0,data,g_boot_args_ready,"byte, set once g_boot_args is built"
+0x00f374eb0,data,g_log_channel_mask,"or-ed with 0x10000 for ProductNextSequence state logs"

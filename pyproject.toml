@@ -1,0 +1,9 @@
+[project]
+name = "astrobot-decomp"
+version = "0.1.0"
+description = "Astro Bot (PS5, PPSA21567 01.019.000): symbol map, RE notes and tools"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.uv]
+package = false
