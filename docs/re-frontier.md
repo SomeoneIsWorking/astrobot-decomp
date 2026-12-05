@@ -37,3 +37,9 @@
 - deps: AB-05
 - evidence: `DirShadowCascadeCap` clamped into the shadow setup state, the cascade count `min(cap, 3)` and one caster job per view and cascade; `ShadowRatioCullingPixelCount` over the map size as each shadow view's cull ratio (docs/notes/shadows.md).
 - gap: how the cascade splits change with fewer cascades and how the lighting shaders treat a missing one; the caster-side comparison against the cull ratio; per-area values in the level data; the draw counts in the running game.
+
+## AB-07: Foliage passes and density
+- status: partial
+- deps: AB-06
+- evidence: the grass buckets and their pass jobs (`pass_job_init`), the three grass sun shadow pass job blocks and where each resumes; every instanced draw reads its instance through an index list, the 64-entry identity array by default (docs/notes/foliage.md).
+- gap: the instanced draw executor that passes count and first to `instance_arrays_bind` (needed for a density lever); what the pass job's cull ratio is compared with; whether anything counts the shadow jobs per cascade; the effect in the running game.
