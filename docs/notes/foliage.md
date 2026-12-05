@@ -89,44 +89,63 @@ The (holder, list) pair goes into the list registry at `renderer+0x33368`, repla
 frame's, where `display_list_lookup` 0x7095e50 finds it by stage, bucket and view. The bump
 allocator's free does nothing, so list memory is never reused within a frame.
 
-So a grass display list is built new every frame and read only by its stage in that frame. The grass
-G-buffer list is (`Opaque`, `OpaqueGrass`) and the prepass list (`Opaque`, `GrassZPrepass`). The sun
-cascades' `OpaqueGrassShadow` and `TransparentGrassShadow` jobs are made with the same
-`pass_job_init` and `pass_job_list_push` (shadow set `[renderer+0x33330]`); that their lists go
-through `pass_job_list_prepare` too is not yet confirmed.
+So a grass display list is built new every frame and read only by its stage in that frame.
+
+Run-time capture (gdb on Aerial Garden at the start of the path, 2026-12-05, PC, three frames): all
+264 list builds of the frame's pass jobs, sun shadows included, went through `pass_job_list_build` →
+`display_list_build_named` → `display_list_build` (return addresses 0x70959ad and 0x70a09ee), and in
+every one the u32 at `pass_job_list_build`'s `[rbp-0xa0]` was the FNV-1a hash of the job's bucket
+name. Per frame, grass buckets built: `OpaqueGrass` and `GrassZPrepass` in the `Opaque` and
+`OpaqueDither` stages, `AlphaToCoverageGrass`, `TransparentGrass`, `ExportGrassColor`, and per sun
+cascade (three) `OpaqueGrassShadow` (`DirShadow`, `DirShadowDither`) and `TransparentGrassShadow`.
+At that spot: 1,985 `OpaqueGrass` requests (all non-instanced, `+0x90` = 0), 1,495 in the prepass,
+1,120 in the first cascade's `OpaqueGrassShadow`, 97 in `ExportGrassColor`, none in the others.
+
+The model instance (request `+8`, `[rbx+0xd8]` at the cull) is the same object in every pass of a
+frame and in every frame: the prepass and shadow requests' models are a subset of the G-buffer
+ones. Instance bounds centres are bit-identical across the passes of one frame; 41 of 1,985 moved
+between frames by up to 5 mm (swaying or hanging grass).
 
 ## Grass and tree canopies
 
-The pink tree canopies of Aerial Garden draw from the same G-buffer and prepass grass lists: items
-whose indexed mesh draw (`mesh_draw_indexed_vtable`) has 17,000 to 174,000 indices, against tens to a
-few thousand for a grass or flower clump (run-time trace, 2026-12-05). The game files them exactly as
-grass:
+Run-time capture above, G-buffer grass list: 4,250 items over the captured frames, by material
+name (binding `+0x90`): `JsA_Grass1`, `grass_alpha`, `JsA_Grass3`, `JsA_Grass5`, `grass_type_e`,
+`JsA_Grass_e`, `JsA_Grass_hang_lod`, `JsA_Grass2`, `JsA_Grass_hang`, `AA_JsA_Grass_hang_lod`,
+`JsA_Grass6`, `JsA_Grass_Green`, `veg_grass_blade_hexa_a_2side_a_man_grass_alpha`, and one tree
+canopy: `AA_AA_JsA_Grass1`. That canopy is one model instance (half-extent 4.74 m, against at most
+1.45 m for the rest) filed as 13 mesh-part items of 126 to 6,423 indices, all with one binding and
+one bounds; the other pink trees of the view are not in any grass bucket. An earlier note here gave
+canopies 17,000 to 174,000 indices per item; that was wrong, no item of this capture exceeds 13,392.
 
-- Bucket: the canopy part's material puts it in `OpaqueGrass` and `GrassZPrepass`, like a clump.
-- Material: there is no tree or foliage script material; the only grass-family materials are
-  `JsA_Grass`, `JsA_GrassPrepass` and `JsA_GrassShadow`, so canopies are `JsA_Grass` materials.
-- Material binding (item `+0x20`): one per model instance (675 bindings for 1,448 grass draws), so
-  it names an instance, not a kind.
-- Mesh draw: an indexed mesh draw holds only draw parameters (primitive type, index offset and count,
-  buffer ids); its merge test (slot `+0x10`) always allows instancing, and canopy meshes are drawn
-  instanced (up to 3) like clumps.
+The game files the canopy exactly as grass and has nothing that tells them apart:
 
-The candidates that could tell them apart are level data, not code: `JsA_Grass` has a
-`grassMaterialId` constant (cbuffer `+0x38`, the vertex shaders' `VS.grassId`, up to 32 ids listed
-by the debug view at 0x73706a0), and a model instance with per-instance arrays submits one request
-for all its instances (request `+0x90`, `+0x9b` = 0x11). Which of them canopies and clumps differ in
-is not grounded.
+- Bucket and material: its material is a `JsA_Grass1` variant, in `OpaqueGrass` and `GrassZPrepass`.
+  There is no tree or foliage script material; the grass family is `JsA_Grass`, `JsA_GrassPrepass`
+  and `JsA_GrassShadow`.
+- Request: every field but pointers, bounds and the part count `+0x94` is the same as a clump's
+  (`+0x90` = 0, `+0x98` = `ff00ffff`).
+- `grassMaterialId` (`JsA_Grass` parameter `+0x38`, registered at 0x71722fa, the vertex shaders'
+  `VS.grassId`) lives in the material's parameter block, which neither the item record (`+0x20`:
+  binding, a per-draw block, an index) nor the binding's direct pointees hold at `+0x38`; it was not
+  read. It is a per-material shader input either way, and the canopy's material is a grass one.
+- Mesh draw: an indexed mesh draw holds only draw parameters; its merge test always allows
+  instancing.
+
+What separates this canopy in the data is its size and part count, which are not a kind.
 
 ## Density and distance
 
 No reflected property or render setting scales grass instance counts or spacing. A grass instance
-can be left out where `display_list_build` culls (the jump to 0x70994c0): it then gets no item and no
-array entries, exactly like a culled one, in every list built from the grass buckets. Keyed by its world bounds centre (`[rbx+0x380]`), the choice is the same in every
-pass and every frame.
+can be left out where `display_list_build` culls (`display_list_build_cull` 0x7099669, exit
+`display_list_build_next_instance` 0x70994c0): it then gets no item and no array entries, exactly like
+a culled one, and the list is built as the game builds it. The builds of a pass are known by the
+bucket hash of `pass_job_list_build`'s frame, reached from `display_list_build`'s rbp with both return
+addresses checked. Keyed by the model instance, the choice is the same in every pass and every frame
+of a run, including for swaying grass, whose bounds centre moves; all parts of a model go together.
 
-The probe's first `--grass-density` (astrobot-linux branch opt/grass-density b7116f7) instead
-compacted the G-buffer and prepass lists in place before they ran, dereferencing item `+0x28` without
-the walk's null check, and dropped only meshes of up to 16,384 indices to keep the canopies.
+The probe's first `--grass-density` (astrobot-linux b7116f7) instead compacted the G-buffer and
+prepass lists in place before they ran, dereferencing item `+0x28` without the walk's null check,
+and dropped only meshes of up to 16,384 indices.
 
 Not yet grounded: the GPU-culling branch of the grass sites (0x742e790, the `_WithCulling` lists).
 
