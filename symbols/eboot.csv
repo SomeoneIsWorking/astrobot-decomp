@@ -102,3 +102,6 @@ address,kind,name,note
 0x0074634a9,code,grass_gbuffer_list_run,"`call display_list_run` for the G-buffer grass display list (OpaqueGrass, AlphaToCoverageGrass) when GPU culling is off; holder at [rbp-0x998]; the GPU culling branch calls 0x742e790 at 0x74633c1"
 0x007465103,code,grass_zprepass_list_run,"`call display_list_run` for the grass depth prepass display list (GrassZPrepass) when GPU culling is off, in the ZPrepassGrass job 0x7464d70; holder in r14"
 0x0088ef6f8,data,mesh_draw_indexed_vtable,"vtable of the indexed mesh draw (display list item +0x28): +0x28 mesh_draw_indexed; the object holds the primitive type at +0xa, the index offset at +0x10 and the index count at +0x18"
+0x00737a760,function,hud_pipeline_fn_a,"GfxRenderPipelineHud.cpp: asserts `hudTexture != (0xffff)` (0x737c32c) and `m_mainPipeline->m_pipelines != nullptr`; the HUD is rendered by its own pipeline into a texture handle; entry from a prologue scan"
+0x00737ce10,function,hud_pipeline_fn_b,"GfxRenderPipelineHud.cpp: asserts `colorTexture != (0xffff)` (0x737e282) under a command context; entry from a prologue scan"
+0x00744cba0,function,final_output_params_init,"registers shader parameters including `in_hud` (0x744cf96) next to GfxRenderStageFinalOutputVsPs (0x744d47d): the final output pass samples the HUD texture and composites it; entry from a prologue scan"
