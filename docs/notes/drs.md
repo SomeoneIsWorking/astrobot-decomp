@@ -25,5 +25,12 @@ the render targets the game allocates: with all of them scaled to 2/3 the G-buff
 1280x720 (renderer pass log, Aerial Garden). The upscale output stays 3840x2160
 (`g_upscale_output_size`).
 
+Not every lookup is an array. `drs_size_for_level_a`, `_b` and `_c` (0x7406630, 0x74066c0,
+0x739f290) switch on the level and return the sizes as instruction immediates, the code at 0x739df16
+loads a float width per level from shared constants, and the code at 0x7347324 reads the tile grid
+per level (`drs_tiles_x_u32`, `drs_tiles_y_u32`: render size / 16). Rewriting the arrays leaves all
+of these at the full sizes; which systems use them is not yet read. The applied level is also kept
+in `g_gfx_settings` at `+0x3093b4` (read at 0x739df16) and `+0x3093b8`.
+
 The Windows AstroHybrid launcher's `fixed_1080p` option replaces the `add` in `drs_apply_level`
 with `xor r14d,r14d; nop`, pinning the applied level at 0 (1920x1080 render).
