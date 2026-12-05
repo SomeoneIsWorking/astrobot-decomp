@@ -170,3 +170,33 @@ Not yet grounded: the GPU-culling branch of the grass sites (0x742e790, the `_Wi
 Not yet grounded: what the pass job's cull ratio (`+0x2c`) is compared with. `cull_ratio_default` is
 shared with other renderer code, so a shorter grass distance would rewrite the ratio load at the
 grass jobs (0x734ea69, 0x734ec1a), not the constant.
+
+## Interaction field pair
+
+Grass bends through a pair of 1024x1024 RGBA16F images (registry ids in `grass_field_ids` 0xe9a6a44;
+GPU 0x56c3f0000 and 0x56cbf0000 in Aerial Garden runs). Each frame the field simulation CS
+(`cs_fb948a435a4e295e`) writes one and the grass depth prepass reads it; the G-buffer grass vertex
+shaders bind it as current (T0) and the other as previous (T2).
+
+The choice is the parity of the frame counter at `frame+0x81040`, which `stage_prepare_job` 0x7370310
+stores before running each stage's prepare. Two prepares read it:
+
+- `grass_field_prepare_sim` 0x73e1120 writes `grass_field_ids[parity]` into the resource set the
+  simulation and the prepass bind;
+- `gbuffer_stage_prepare` 0x7398e80 writes current and previous into the colour pass's sets.
+
+Both run once per frame on worker threads and read the same frame counter (gdb on the Linux relink,
+2026-12-06). Draws take the ids from the sets when they are recorded: `draw_texture_bind` 0x487940
+resolves an id through the registry and copies the T# into the draw's table. Nothing in the sets
+says which frame wrote them, so a grass list run that starts before its stage's prepare binds the
+previous frame's field.
+
+Run-time order (gdb breakpoints on the two prepares and the two list runs, 600 frames, 2026-12-06):
+in most frames both prepares come before `grass_zprepass_list_run` and `grass_gbuffer_list_run`.
+In some, a list run came first: in frame 0x2910 `grass_gbuffer_list_run` (thread 68) ran 0.3 ms
+before `gbuffer_stage_prepare` (thread 62) with the previous field still in the colour set; in
+frame 0x2952 `grass_zprepass_list_run` ran before `grass_field_prepare_sim`. The passes then disagree
+on the current field, which is the grass flash in astrobot-linux issue 0013.
+
+Not yet grounded: what orders a stage's prepare before the jobs that run its display lists on the
+PS5 (a job dependency the runtime breaks, or only thread priority and timing).
