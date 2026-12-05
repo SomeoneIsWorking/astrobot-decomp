@@ -101,3 +101,4 @@ address,kind,name,note
 0x0004b4a50,function,mesh_draw_indexed,"slot +0x28 of the indexed mesh draw vtable 0x88ef6f8: gfx_draw_indexed_instanced with the mesh's primitive type (+0xa), index count (+0x18), index offset (+0x10) and the instance count in edx"
 0x0074634a9,code,grass_gbuffer_list_run,"`call display_list_run` for the G-buffer grass display list (OpaqueGrass, AlphaToCoverageGrass) when GPU culling is off; holder at [rbp-0x998]; the GPU culling branch calls 0x742e790 at 0x74633c1"
 0x007465103,code,grass_zprepass_list_run,"`call display_list_run` for the grass depth prepass display list (GrassZPrepass) when GPU culling is off, in the ZPrepassGrass job 0x7464d70; holder in r14"
+0x0088ef6f8,data,mesh_draw_indexed_vtable,"vtable of the indexed mesh draw (display list item +0x28): +0x28 mesh_draw_indexed; the object holds the primitive type at +0xa, the index offset at +0x10 and the index count at +0x18"
