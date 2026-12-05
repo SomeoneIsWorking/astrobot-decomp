@@ -53,10 +53,14 @@ stack (`display_list_instances` 0x4aacf0) and walks the list in `display_list_dr
 A display list: items at `[list]`, 0x60 bytes each, count at `+0x68`; per-item arrays of 0x40-byte
 matrices at `+0x10`, `+0x18`, `+0x20`, `+0x28` and 16-byte data at `+0x30`; per-item data offsets at
 `+0x38` (item `+0x58`) and an instance index list at `+0x40`. An item holds its material instance at
-`+0x20`, its mesh draw at `+0x28` and a sort key at `+0x58`. The walk skips an item whose `+0x20` or
-`+0x28` is null; it merges consecutive items of the same mesh and material into one draw of up to 64
-instances. `instance_arrays_bind` 0x4adf40 binds each array from the draw's first instance, which is
-the count of items drawn before it, so the arrays are indexed by item position. The draw goes through
+`+0x20`, its mesh draw at `+0x28` and its entry index before sorting at `+0x58`. The walk skips an
+item whose `+0x20` or `+0x28` is null without advancing its instance counter; it merges consecutive
+items of the same mesh and material into one draw of up to 64 instances. `instance_arrays_bind`
+0x4adf40 binds each array from the draw's first instance, which is the count of items drawn before
+it, so the arrays line up with item positions only while no item is skipped. The binder hands the
+GPU the array memory itself (`array + first * 0x40`, context slot `+0x50`), so the GPU reads the
+list's arrays after the CPU has moved on. The walk also writes the list's index list `+0x40` when
+there is one. The draw goes through
 `mesh_draw_submit` 0x4af210 to the mesh draw's slot `+0x28`, `mesh_draw_indexed` 0x4b4a50, then
 `gfx_draw_indexed_instanced` 0x483c20.
 
@@ -71,22 +75,97 @@ stages included (`DirShadowStage`, through 0x7094650 and 0x7094510).
 Instancing reaches well beyond foliage: other display lists draw most of the frame's instances.
 `DefaultInstanceIndexArray` (64 identity entries) stands in for a list without an index list.
 
+## Where the lists come from
+
+Static (decomp, 2026-12-05). Every frame, for each part of each visible model, `draw_request_submit`
+0x709f4c0 files a 0xa0-byte draw request in the bucket of the part's material (byte `+0x58`) of a
+draw list set, counting with atomic increments. Then, per pass job (`pass_job_list_prepare`
+0x7352e70, run by workers over the frame's pass job array), `pass_job_list_build` 0x70954f0 and
+`display_list_build` 0x7098730 cull each instance of each request in that bucket and build a new
+display list: `display_list_init` 0x4a9460 allocates the 0x290-byte list and its arrays from the
+60 MB bump allocator at `g_gfx_settings+0x322de8`, sets the count `+0x68` to 0, and the build appends
+one item per visible instance (`inc dword [list+0x68]` at 0x709a87c is the only writer of the count).
+The (holder, list) pair goes into the list registry at `renderer+0x33368`, replacing the previous
+frame's, where `display_list_lookup` 0x7095e50 finds it by stage, bucket and view. The bump
+allocator's free does nothing, so list memory is never reused within a frame.
+
+So a grass display list is built new every frame and read only by its stage in that frame.
+
+Run-time capture (gdb on Aerial Garden at the start of the path, 2026-12-05, PC, three frames): all
+264 list builds of the frame's pass jobs, sun shadows included, went through `pass_job_list_build` →
+`display_list_build_named` → `display_list_build` (return addresses 0x70959ad and 0x70a09ee), and in
+every one the u32 at `pass_job_list_build`'s `[rbp-0xa0]` was the FNV-1a hash of the job's bucket
+name. Per frame, grass buckets built: `OpaqueGrass` and `GrassZPrepass` in the `Opaque` and
+`OpaqueDither` stages, `AlphaToCoverageGrass`, `TransparentGrass`, `ExportGrassColor`, and per sun
+cascade (three) `OpaqueGrassShadow` (`DirShadow`, `DirShadowDither`) and `TransparentGrassShadow`.
+At that spot: 1,985 `OpaqueGrass` requests (all non-instanced, `+0x90` = 0), 1,495 in the prepass,
+1,120 in the first cascade's `OpaqueGrassShadow`, 97 in `ExportGrassColor`, none in the others.
+
+The model instance (request `+8`, `[rbx+0xd8]` at the cull) is the same object in every pass of a
+frame and in every frame: the prepass and shadow requests' models are a subset of the G-buffer
+ones. Instance bounds centres are bit-identical across the passes of one frame; 41 of 1,985 moved
+between frames by up to 5 mm (swaying or hanging grass).
+
+## Grass and tree canopies
+
+Run-time capture above, G-buffer grass list: 4,250 items over the captured frames, by material
+name (binding `+0x90`): `JsA_Grass1`, `grass_alpha`, `JsA_Grass3`, `JsA_Grass5`, `grass_type_e`,
+`JsA_Grass_e`, `JsA_Grass_hang_lod`, `JsA_Grass2`, `JsA_Grass_hang`, `AA_JsA_Grass_hang_lod`,
+`JsA_Grass6`, `JsA_Grass_Green`, `veg_grass_blade_hexa_a_2side_a_man_grass_alpha` and
+`AA_AA_JsA_Grass1`. An earlier note here took `AA_AA_JsA_Grass1` (half-extent 4.74 m, 13 parts) for a
+tree canopy; it is a flat ground patch (half-height 0.01 m at ground level), and an earlier one gave
+canopies 17,000 to 174,000 indices per item, also wrong.
+
+Tree crowns are grass instances (Linux relink, Aerial Garden first path, 2026-12-06): the big tree
+right of the path (bulb at 5.3, 6.6, -2.5) has ten `grass_type_e` instances on its bulb, each with
+G-buffer parts `grass_type_e` (material id 0x6572cd47ed655e74; 0x29b970c2fb93669f on others) and
+`JsA_Grass_e` (0xc0b30d020217f26d, shared with `JsA_Grass1`), a prepass and a shadow part. Their
+request bounds (0.5 to 1.1 m) understate the crown mesh: the crown came and went with one of them,
+0x34dcef280 at (4.4, 7.5, -2.6), across two thinned sessions. The game files them exactly as grass and
+has nothing that tells them apart:
+
+- Bucket and material: grass family materials (`JsA_Grass`, `JsA_GrassPrepass`, `JsA_GrassShadow`)
+  in `OpaqueGrass`, `GrassZPrepass` and `OpaqueGrassShadow`; there is no tree or foliage script
+  material.
+- Request: every field but pointers, bounds and the part count `+0x94` is the same as a clump's
+  (`+0x90` = 0, `+0x98` = `ff00ffff`).
+- `grassMaterialId` (`JsA_Grass` parameter `+0x38`, registered at 0x71722fa, the vertex shaders'
+  `VS.grassId`) lives in the material's parameter block, which neither the item record (`+0x20`:
+  binding, a per-draw block, an index) nor the binding's direct pointees hold at `+0x38`; it was not
+  read.
+- Mesh draw: an indexed mesh draw holds only draw parameters; its merge test always allows
+  instancing.
+
+What names a crown is its material (`grass_type_e`), not its size.
+
 ## Density and distance
 
-No reflected property or render setting scales grass instance counts or spacing. A grass list can be
-thinned before it is run: keep the items whose world position hashes below a share and move them and
-their per-item arrays down in order. Position keys the choice, so the prepass and the G-buffer drop the
-same patches and a patch keeps its choice from frame to frame. The probe's `--grass-density` does this
-at the two grass call sites (astrobot-linux `astrobot_probe/grass_density.py`).
+No reflected property or render setting scales grass instance counts or spacing. After the instance
+cull (`display_list_build_cull` 0x7099669), `display_list_build` loops over the model's parts: each
+takes its material binding from the model instance's table `[rbx+0x1a8]` by the part's slot
+(`display_list_build_part_binding` 0x7099c76) and goes to the request filter with it
+(`display_list_build_part_filter`); a rejected part leaves through `display_list_build_part_rejected`
+0x709a3ed and gets no item and no array entries. A part can be left out there exactly as the filter
+leaves it out (r10, r9, r8 reloaded from `[rbx+0x68]`, `[rbx+0x58]`, `[rbx+0x18]`, sil = 1), with its
+binding in hand: the binding's `+0x10` is a material id, `+0x90` its name. The ids are shared by some
+names (`JsA_Grass1`, `JsA_Grass1_0` and `JsA_Grass_e` have 0xc0b30d020217f26d). Leaving out a part
+keeps the build aligned: staged entries and every per-entry array (matrices included) are indexed by
+the kept-part count r8 (`r11` at 0x7099e4e, incremented at 0x709a5a5), the per-instance record table
+`[rbx+0xe8]` is opened per instance before the part loop, the second loop (0x709a760) walks entries,
+and after the sort `0x709d7a0` copies each item's own matrix into the list array the walk binds by
+item position. The builds of a pass are known by the bucket hash of `pass_job_list_build`'s
+frame, reached from `display_list_build`'s rbp with both return addresses checked. Keyed by the model
+instance, the choice is the same in every pass and every frame of a run, including for swaying grass,
+whose bounds centre moves.
 
-The grass lists also hold the pink tree canopies of Aerial Garden: single items whose indexed mesh
-draw (`mesh_draw_indexed_vtable`) has 18,000 to 174,000 indices, against a few thousand for a grass
-or flower clump. Thinning every item made those canopies vanish (run 2026-12-05, density 1/2), so
-the probe drops only indexed meshes of up to 16,384 indices.
+Draws: every grass item has its own binding, but the walk merges consecutive items of one mesh into
+instanced draws, so leaving out instances empties few draws.
 
-Not yet grounded: whether anything reads a grass list by item position after it is run; the
-GPU-culling branch of the grass sites (0x742e790, the `_WithCulling` lists); which sun shadow stage
-lists hold grass.
+The probe's first `--grass-density` (astrobot-linux b7116f7) instead compacted the G-buffer and
+prepass lists in place before they ran, dereferencing item `+0x28` without the walk's null check,
+and dropped only meshes of up to 16,384 indices.
+
+Not yet grounded: the GPU-culling branch of the grass sites (0x742e790, the `_WithCulling` lists).
 
 Not yet grounded: what the pass job's cull ratio (`+0x2c`) is compared with. `cull_ratio_default` is
 shared with other renderer code, so a shorter grass distance would rewrite the ratio load at the
