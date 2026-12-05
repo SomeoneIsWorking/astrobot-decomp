@@ -120,3 +120,7 @@ address,kind,name,note
 0x00709a884,code,display_list_build_append_next,"display_list_build: after the count of an appended item"
 0x0070a09e9,code,display_list_build_named_call,"display_list_build_named's `call display_list_build`; every pass job's build returns to the next instruction"
 0x0070959a8,code,pass_job_list_build_call,"pass_job_list_build's `call display_list_build_named`; its frame holds the bucket's FNV-1a hash at [rbp-0xa0] for the call"
+0x007099c76,code,display_list_build_part_binding,"display_list_build's part loop takes the part's material binding from the model instance's table [rbx+0x1a8] by the part's slot (`mov r14,[rcx+rax*8]; test r14,r14; je display_list_build_part_unbound`, 9 bytes); the binding's +0x10 is a material id, +0x90 its name"
+0x007099c7f,code,display_list_build_part_filter,"display_list_build: a part with a binding goes to the request filter (slot +0x18 of [rbx+0x130]) with it"
+0x007099cbb,code,display_list_build_part_unbound,"display_list_build: a part without a binding"
+0x00709a3ed,code,display_list_build_part_rejected,"display_list_build: the part is left out (`mov r14d,[rbx+0x88]; jmp` to the next part); the filter's rejection comes here with r10 = [rbx+0x68], r9 = [rbx+0x58], r8 = [rbx+0x18], sil = 1"
