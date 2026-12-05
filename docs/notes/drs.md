@@ -22,8 +22,12 @@ The lookup is an inlined `size_for_level(level)` that asserts `level < 5`, so ea
 own constant copy: u32 width and height arrays, a u16 pair and three f32 width arrays
 (`drs_size_*` in `symbols/eboot.csv`, eleven arrays, seven sites). Rewriting every copy changes
 the render targets the game allocates: with all of them scaled to 2/3 the G-buffer passes run at
-1280x720 (renderer pass log, Aerial Garden). The upscale output stays 3840x2160
-(`g_upscale_output_size`).
+1280x720 (renderer pass log, Aerial Garden). On the base PS5 path the render is upscaled in two steps:
+TaaLite (`taalite_stage_draw`, temporal, render size to 2432x1368, inputs: motion vectors,
+colour, history; constants: jitter now and before in UV, output and input size, a mode flag, the
+frame counter, motion vectors on/off; jitter from `taa_jitter_current`), then a spatial step from
+2432x1368 to 3840x2160 inside the final output pass. `g_pssr_output_size` (3840x2160) belongs to
+the PS5 Pro upscaler stage (GfxRenderStagePSSR), which this build does not run.
 
 Not every lookup is an array:
 
