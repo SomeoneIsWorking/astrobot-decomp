@@ -135,13 +135,22 @@ What separates this canopy in the data is its size and part count, which are not
 
 ## Density and distance
 
-No reflected property or render setting scales grass instance counts or spacing. A grass instance
-can be left out where `display_list_build` culls (`display_list_build_cull` 0x7099669, exit
-`display_list_build_next_instance` 0x70994c0): it then gets no item and no array entries, exactly like
-a culled one, and the list is built as the game builds it. The builds of a pass are known by the
-bucket hash of `pass_job_list_build`'s frame, reached from `display_list_build`'s rbp with both return
-addresses checked. Keyed by the model instance, the choice is the same in every pass and every frame
-of a run, including for swaying grass, whose bounds centre moves; all parts of a model go together.
+No reflected property or render setting scales grass instance counts or spacing. After the instance
+cull (`display_list_build_cull` 0x7099669), `display_list_build` loops over the model's parts: each
+takes its material binding from the model instance's table `[rbx+0x1a8]` by the part's slot
+(`display_list_build_part_binding` 0x7099c76) and goes to the request filter with it
+(`display_list_build_part_filter`); a rejected part leaves through `display_list_build_part_rejected`
+0x709a3ed and gets no item and no array entries. A part can be left out there exactly as the filter
+leaves it out (r10, r9, r8 reloaded from `[rbx+0x68]`, `[rbx+0x58]`, `[rbx+0x18]`, sil = 1), with its
+binding in hand: the binding's `+0x10` is a material id, `+0x90` its name. The ids are shared by some
+names (`JsA_Grass1`, `JsA_Grass1_0` and `JsA_Grass_e` have 0xc0b30d020217f26d); `AA_AA_JsA_Grass1` has
+0x40163594b8e5442f. The builds of a pass are known by the bucket hash of `pass_job_list_build`'s
+frame, reached from `display_list_build`'s rbp with both return addresses checked. Keyed by the model
+instance, the choice is the same in every pass and every frame of a run, including for swaying grass,
+whose bounds centre moves.
+
+Draws: every grass item has its own binding, but the walk merges consecutive items of one mesh into
+instanced draws, so leaving out instances empties few draws.
 
 The probe's first `--grass-density` (astrobot-linux b7116f7) instead compacted the G-buffer and
 prepass lists in place before they ran, dereferencing item `+0x28` without the walk's null check,
