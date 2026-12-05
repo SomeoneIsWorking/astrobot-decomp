@@ -10,10 +10,10 @@
 - evidence: `boot_parse_args` reads `-lvl <name>` (docs/notes/boot-args.md); in the running game `-lvl underwater_aerial_garden` boots into Aerial Garden.
 
 ## AB-02: Dynamic resolution levels
-- status: partial
+- status: grounded
 - deps: AB-00
-- evidence: the controller's step, base and clamp (docs/notes/drs.md).
-- gap: the render size of each level, and where the budget comes from.
+- evidence: the controller's step, base and clamp, and each level's render size from the eleven inlined lookup arrays (docs/notes/drs.md); rewriting them moves the G-buffer to 1280x720 in the running game.
+- gap: where `drs_min_step` gets its floor, and which systems read the level besides the render-target sizes.
 
 ## AB-03: Function boundaries
 - status: partial
