@@ -111,27 +111,32 @@ between frames by up to 5 mm (swaying or hanging grass).
 Run-time capture above, G-buffer grass list: 4,250 items over the captured frames, by material
 name (binding `+0x90`): `JsA_Grass1`, `grass_alpha`, `JsA_Grass3`, `JsA_Grass5`, `grass_type_e`,
 `JsA_Grass_e`, `JsA_Grass_hang_lod`, `JsA_Grass2`, `JsA_Grass_hang`, `AA_JsA_Grass_hang_lod`,
-`JsA_Grass6`, `JsA_Grass_Green`, `veg_grass_blade_hexa_a_2side_a_man_grass_alpha`, and one tree
-canopy: `AA_AA_JsA_Grass1`. That canopy is one model instance (half-extent 4.74 m, against at most
-1.45 m for the rest) filed as 13 mesh-part items of 126 to 6,423 indices, all with one binding and
-one bounds; the other pink trees of the view are not in any grass bucket. An earlier note here gave
-canopies 17,000 to 174,000 indices per item; that was wrong, no item of this capture exceeds 13,392.
+`JsA_Grass6`, `JsA_Grass_Green`, `veg_grass_blade_hexa_a_2side_a_man_grass_alpha` and
+`AA_AA_JsA_Grass1`. An earlier note here took `AA_AA_JsA_Grass1` (half-extent 4.74 m, 13 parts) for a
+tree canopy; it is a flat ground patch (half-height 0.01 m at ground level), and an earlier one gave
+canopies 17,000 to 174,000 indices per item, also wrong.
 
-The game files the canopy exactly as grass and has nothing that tells them apart:
+Tree crowns are grass instances (Linux relink, Aerial Garden first path, 2026-12-06): the big tree
+right of the path (bulb at 5.3, 6.6, -2.5) has ten `grass_type_e` instances on its bulb, each with
+G-buffer parts `grass_type_e` (material id 0x6572cd47ed655e74; 0x29b970c2fb93669f on others) and
+`JsA_Grass_e` (0xc0b30d020217f26d, shared with `JsA_Grass1`), a prepass and a shadow part. Their
+request bounds (0.5 to 1.1 m) understate the crown mesh: the crown came and went with one of them,
+0x34dcef280 at (4.4, 7.5, -2.6), across two thinned sessions. The game files them exactly as grass and
+has nothing that tells them apart:
 
-- Bucket and material: its material is a `JsA_Grass1` variant, in `OpaqueGrass` and `GrassZPrepass`.
-  There is no tree or foliage script material; the grass family is `JsA_Grass`, `JsA_GrassPrepass`
-  and `JsA_GrassShadow`.
+- Bucket and material: grass family materials (`JsA_Grass`, `JsA_GrassPrepass`, `JsA_GrassShadow`)
+  in `OpaqueGrass`, `GrassZPrepass` and `OpaqueGrassShadow`; there is no tree or foliage script
+  material.
 - Request: every field but pointers, bounds and the part count `+0x94` is the same as a clump's
   (`+0x90` = 0, `+0x98` = `ff00ffff`).
 - `grassMaterialId` (`JsA_Grass` parameter `+0x38`, registered at 0x71722fa, the vertex shaders'
   `VS.grassId`) lives in the material's parameter block, which neither the item record (`+0x20`:
   binding, a per-draw block, an index) nor the binding's direct pointees hold at `+0x38`; it was not
-  read. It is a per-material shader input either way, and the canopy's material is a grass one.
+  read.
 - Mesh draw: an indexed mesh draw holds only draw parameters; its merge test always allows
   instancing.
 
-What separates this canopy in the data is its size and part count, which are not a kind.
+What names a crown is its material (`grass_type_e`), not its size.
 
 ## Density and distance
 
@@ -143,8 +148,12 @@ takes its material binding from the model instance's table `[rbx+0x1a8]` by the 
 0x709a3ed and gets no item and no array entries. A part can be left out there exactly as the filter
 leaves it out (r10, r9, r8 reloaded from `[rbx+0x68]`, `[rbx+0x58]`, `[rbx+0x18]`, sil = 1), with its
 binding in hand: the binding's `+0x10` is a material id, `+0x90` its name. The ids are shared by some
-names (`JsA_Grass1`, `JsA_Grass1_0` and `JsA_Grass_e` have 0xc0b30d020217f26d); `AA_AA_JsA_Grass1` has
-0x40163594b8e5442f. The builds of a pass are known by the bucket hash of `pass_job_list_build`'s
+names (`JsA_Grass1`, `JsA_Grass1_0` and `JsA_Grass_e` have 0xc0b30d020217f26d). Leaving out a part
+keeps the build aligned: staged entries and every per-entry array (matrices included) are indexed by
+the kept-part count r8 (`r11` at 0x7099e4e, incremented at 0x709a5a5), the per-instance record table
+`[rbx+0xe8]` is opened per instance before the part loop, the second loop (0x709a760) walks entries,
+and after the sort `0x709d7a0` copies each item's own matrix into the list array the walk binds by
+item position. The builds of a pass are known by the bucket hash of `pass_job_list_build`'s
 frame, reached from `display_list_build`'s rbp with both return addresses checked. Keyed by the model
 instance, the choice is the same in every pass and every frame of a run, including for swaying grass,
 whose bounds centre moves.
