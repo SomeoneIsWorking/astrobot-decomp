@@ -13,7 +13,7 @@
 - status: grounded
 - deps: AB-00
 - evidence: the controller's step, base and clamp, and each level's render size from the eleven inlined lookup arrays (docs/notes/drs.md); rewriting them moves the G-buffer to 1280x720 in the running game.
-- gap: where `drs_min_step` gets its floor, and which systems read the level besides the render-target sizes; the switch-based size lookups and the tile grid arrays the render-scale mod does not rewrite (docs/notes/drs.md).
+- gap: where `drs_min_step` gets its floor; what `drs_width_ratio`'s output (`+0x7be8`) drives; whether the tiled-lighting shaders also derive the grid from the render size.
 
 ## AB-03: Function boundaries
 - status: partial
@@ -23,11 +23,17 @@
 ## AB-04: Level-of-detail bias
 - status: partial
 - deps: AB-00
-- evidence: `lod_select` and its two bias settings in `g_gfx_settings`, zeroed by `gfx_settings_ctor` and written again only by a debug command (docs/notes/lod.md).
-- gap: the unit of the screen ratio and the models' threshold values; which passes `model_lod_job_a` and `_b` feed; the effect in the running game.
+- evidence: `lod_select` and its two bias settings in `g_gfx_settings`, zeroed by `gfx_settings_ctor` and written again only by a debug command; which of the three LOD choices in `model_lod_job_b` each bias reaches, and the running maximum ratio both jobs store (docs/notes/lod.md).
+- gap: the unit of the screen ratio and the models' threshold values; which passes `model_lod_job_a` and `_b` feed; what `lod_ratio_max_read` decides from the running maximum; the effect in the running game.
 
 ## AB-05: Directional shadow map size
 - status: partial
 - deps: AB-00
-- evidence: the 2048x2048x3 declaration and the stage viewport taken from the texture's extent (docs/notes/shadows.md).
-- gap: how the lighting shaders address the map; the reader of `SceneParameter.DirShadowMapSize`; the effect in the running game.
+- evidence: the three persistent sun shadow textures, the four readers of the renderer's `DirShadowMapSize` (three texture choices, the size constant) and the stage viewport taken from the bound texture (docs/notes/shadows.md).
+- gap: how the lighting shaders use the size constant; whether the game thread reads the frame data's copy of the size; the effect in the running game.
+
+## AB-06: Shadow cascades and caster culling
+- status: partial
+- deps: AB-05
+- evidence: `DirShadowCascadeCap` clamped into the shadow setup state, the cascade count `min(cap, 3)` and one caster job per view and cascade; `ShadowRatioCullingPixelCount` over the map size as each shadow view's cull ratio (docs/notes/shadows.md).
+- gap: how the cascade splits change with fewer cascades and how the lighting shaders treat a missing one; the caster-side comparison against the cull ratio; per-area values in the level data; the draw counts in the running game.

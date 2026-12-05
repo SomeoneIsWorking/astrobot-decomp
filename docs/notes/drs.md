@@ -25,12 +25,26 @@ the render targets the game allocates: with all of them scaled to 2/3 the G-buff
 1280x720 (renderer pass log, Aerial Garden). The upscale output stays 3840x2160
 (`g_upscale_output_size`).
 
-Not every lookup is an array. `drs_size_for_level_a`, `_b` and `_c` (0x7406630, 0x74066c0,
-0x739f290) switch on the level and return the sizes as instruction immediates, the code at 0x739df16
-loads a float width per level from shared constants, and the code at 0x7347324 reads the tile grid
-per level (`drs_tiles_x_u32`, `drs_tiles_y_u32`: render size / 16). Rewriting the arrays leaves all
-of these at the full sizes; which systems use them is not yet read. The applied level is also kept
-in `g_gfx_settings` at `+0x3093b4` (read at 0x739df16) and `+0x3093b8`.
+Not every lookup is an array:
+
+- `drs_size_for_level_a`, `_b` and `_c` (0x7406630, 0x74066c0, 0x739f290) switch on the level and
+  return the sizes as instruction immediates. None of them has a caller: no direct call or jump,
+  no rip-relative reference and no relocation reaches them, so every use was inlined and these
+  out-of-line copies never run.
+- `drs_width_ratio` (0x739df16) divides the render width of level `g_gfx_settings+0x3093b8` (from
+  `drs_size_width_f32_2`) by the render width of level `+0x3093b4`, which it loads per level from
+  shared float constants (`drs_width_load_l0`, `_l12`, `_l3`, `_l4`: 1920, 2432, 3328, 3840), and
+  stores the ratio at `+0x7be8` of its output (1 when the byte at `+0x1d574` of its source is
+  clear). Both levels are
+  copied from the frame data (`+0x18e8`, `+0x18ec`) at 0xc618ee. Rewriting only the array makes
+  the ratio the scale itself where it should be 1; the four loads must read scaled widths too.
+- The tiled-lighting grid (0x7347324) reads `drs_tiles_x_u32` and `drs_tiles_y_u32`, render size
+  / 16 rounded up per level, and stores them with 1 as a dispatch size at `[renderer+0x26a40]`.
+  At a smaller render they must shrink with it, or the dispatch still covers the full-size
+  image: tiles outside the render, and a grid that no longer equals render size / 16.
+
+The applied level is also kept in `g_gfx_settings` at `+0x3093b4` (read at 0x739df16 and
+0x2a70e2) and `+0x3093b8`.
 
 The Windows AstroHybrid launcher's `fixed_1080p` option replaces the `add` in `drs_apply_level`
 with `xor r14d,r14d; nop`, pinning the applied level at 0 (1920x1080 render).

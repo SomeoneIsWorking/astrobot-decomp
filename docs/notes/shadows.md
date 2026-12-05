@@ -1,23 +1,5 @@
 # Shadows
 
-## Directional (sun) shadow map
-
-`dir_shadow_declare_resources` (0x73e5070) declares the render-graph texture
-`sytx_dirlight_shadowmaps`: width and height 2048 (`dir_shadow_map_width_init` 0x73e5179,
-`dir_shadow_map_height_init` 0x73e5196), 3 slices, 1 mip, format 0x28, when the stage is on
-(`[this+0x11]`); otherwise a placeholder. Each size is a `{std::string, int}` parameter whose string
-is empty here, so the int is the size.
-
-`dir_shadow_stage_draw` (0x73e3b00) finds the texture by name hash (FNV-1a of
-`sytx_dirlight_shadowmaps`, 0x4083c27b), binds slice `esi` as the depth target and sets the viewport
-to `(0, 0, width, height)` of the texture itself (u16 pair at `+0x1a` of its pool entry, 0x4561e0).
-The cascade index is `esi % 3`, the view `esi / 3`. So the rendered area follows the declared size.
-Three more passes look the texture up by the same hash (0x73e04e3, 0x73e17a3, 0x73e39e3) and bind it
-as a shader resource.
-
-Not yet grounded: how the lighting shaders address the map (normalised coordinates or texel
-offsets from a constant), and who reads `SceneParameter.DirShadowMapSize`.
-
 ## Scene parameters
 
 `SceneParameter` is per-area data from the level (`scene_parameter_register` 0xc63f90 lists each
@@ -35,10 +17,86 @@ field's name and offset; `scene_parameter_ctor` 0x74058a0 sets the defaults). Th
 | DepthPrePassMaxDistance | +0x124 | |
 | ShadowRatioCullingPixelCount | +0x130 | 0 |
 
-The declared texture stays 2048 whatever `DirShadowMapSize` says, and the viewport follows the
-texture, so the property does not size the rendered area; its reader is not yet found.
+The game thread fills a `SceneParameter` per frame and hands it to the frame data with
+`scene_frame_set_scene_parameter` (0x73e92b0, a 0x23e-byte copy to frame `+0x120`; three callers).
+`renderer_begin_frame` (0x733cfa0) copies it again into the renderer at `+0x1d340`
+(0x733d03c). Every shadow reader below reads that renderer copy, so field `+N` is renderer
+`+0x1d340+N`.
+
+`renderer_prepare_frame` (the code around 0x7345ae9..0x7345be7) turns the copy into the renderer's
+per-frame shadow state:
+
+- `[renderer+0x22e78]`: the sun map size, 3072 when the render flag `g_gfx_settings+0x308b09` is
+  set, otherwise `DirShadowMapSize` (`dir_shadow_size_constant`).
+- `[renderer+0x1f6b0]`: `DirShadowCascadeCap` clamped to 1..4 (`shadow_cascade_cap_clamp`).
+- `[renderer+0x22e84]`: `SpotShadowMapSize`.
+- `[renderer+0x26a54]`: `ShadowRatioCullingPixelCount` (`shadow_ratio_culling_load`).
+
+The struct at `renderer+0x1f690` is the shadow setup state: those three land at its `+0x20`,
+`+0x37f4` and `+0x73c4`, and the sun map size at `+0x37e8`.
+
+## Directional (sun) shadow map
+
+`dir_shadow_textures_create` (0x73df720) creates three persistent square textures, three slices
+each, at 1024, 1536 and 2048 (handles at `+0x766e`, `+0x766c`, `+0x766a` of the shadow resource
+object), and a fourth at 3072 (`+0x7668`) only when `g_gfx_settings+0x308b09` is set.
+
+Each frame one of them is bound to the render-graph resource `sytx_dirlight_shadowmaps` (FNV-1a
+0x4083c27b): the flag picks the 3072 texture, otherwise `DirShadowMapSize` does, 0x400 the 1024
+texture, 0x600 the 1536 one and anything else the 2048 one. Three sites make that choice the same
+way (`dir_shadow_select_a`..`_c`, at 0x7086c3c, 0x739aefc and 0x73e16d0; the last is where the
+handle is bound to the graph resource). A fourth copy, `dir_shadow_texture_for_size` (0x73e09e0),
+has no caller, jump, rip-relative reference or relocation.
+
+`dir_shadow_declare_resources` (0x73e5070) declares the graph resource as 2048x2048x3, format 0x28
+(`dir_shadow_map_width_init`, `_height_init`). That is only the descriptor: the resource resolves to
+the bound persistent texture, and `dir_shadow_stage_draw` (0x73e3b00) sets its viewport from that
+texture's own extent (u16 pair at `+0x1a` of its pool entry, 0x4561e0). The slice is `esi`, cascade
+`esi % 3`, view `esi / 3`. Three more passes bind the same resource as a shader resource
+(0x73e04e3, 0x73e17a3, 0x73e39e3).
+
+So `DirShadowMapSize` decides the texture, the viewport, the size constant `[renderer+0x22e78]`
+(which the per-frame shadow constants block carries to the shaders) and the caster cull ratio
+below. A mod that lowers the map size must lower the value the game reads, at every reader,
+not the declaration.
+
+Not yet grounded: how the lighting shaders use the size constant (texel size for filtering is the
+likely use); whether anything on the game thread reads the frame data's copy of the size.
+
+## Cascades
+
+`dir_shadow_cascade_setup` (0x70b30d0, called with the shadow setup state) stores
+`min([+0x20], 3)` to `+0x24` (0x70b399b), the cascade count. The cascade loop in
+`shadow_cascade_jobs` (0x734cd20) runs per view (`[renderer+0x1f6b8]`) and per cascade
+(`[renderer+0x1f6b4]`, the `+0x24` above), and starts one caster culling and draw job per pair,
+named `DirShadow` / `Shadowmap` (0x734ce98), with a 0x190-byte record per cascade. So
+`DirShadowCascadeCap` is the number of sun shadow caster passes per frame: a lower cap drops the
+farthest cascades and every draw in them. The game's own property allows 1..3.
+
+Not yet grounded: how `dir_shadow_cascade_setup` spreads `DirShadowFar` over fewer cascades (the
+split uses `DirShadowSplitLogRatio`), and how the lighting shaders treat a missing cascade.
+
+## Caster culling by size
+
+`ShadowRatioCullingPixelCount` sets a minimum caster size per shadow map. The sun shadow setup
+(0x70ba629) computes `count / DirShadowMapSize` (setup state `+0x73c4` over `+0x37e8`) and the spot
+setup (0x70b616b) `count / SpotShadowMapSize` (`+0x73c4` over `+0x37f4`); a count of 0 or less gives
+-1, no culling. The ratio goes into each shadow view's record at `+0x114`, the record the caster
+jobs above receive. The default is 0, so retail areas cull nothing this way unless their level data
+sets it.
+
+Not yet grounded: the caster-side comparison (which ratio of the caster is tested against it); the
+values the levels set.
+
+## Distances
+
+`DirShadowFar` is read at 0x734437d (`vaddss` with a camera term) and `DepthPrePassMaxDistance`
+at 0x734488d and 0x7344d77. Neither is scaled anywhere a constant could reach; a mod would need
+new code, so they have no lever.
 
 ## Spot shadow maps
 
 `spot_shadow_declare_resources` (0x73e2f40) declares `sytx_spotlight_shadowmaps`: 1024x1024,
-8 slices.
+8 slices. As with the sun, the same sites pick a persistent texture from `SpotShadowMapSize`
+(`[renderer+0x1d450]`: 0x200 the texture at `+0x7674`, 0x600 the one at `+0x7670`, anything
+else the one at `+0x7672`).

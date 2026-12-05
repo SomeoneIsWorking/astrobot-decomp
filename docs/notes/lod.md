@@ -1,11 +1,14 @@
 # Level of detail
 
+## Whole-model level
+
 `lod_select` (0x734b470) picks a model's LOD level, 0 (finest) to 3:
 
 - The model's screen ratio: `2 * max(model[+0x1f0], [+0x1f4], [+0x1f8]) * cam[+0x100] / |depth| / (cam[+0x11c] - cam[+0x118])`,
   depth along the view direction (`cam` is `[renderer+0x1d330]`, position `+0x260`, direction
   `+0x270`). It grows as the object covers more of the view; its exact unit is not yet grounded.
 - With `EnableLodRatioBias` set and a ratio above 0, the ratio becomes `max(1e-10, ratio + LodRatioBias)`.
+- The ratio, biased, is kept as a running maximum in `[[model+0x40]+0x80]+0x8` (0x734b53b), see below.
 - Mode `[renderer+0x1d520]` 0 or 2: the level is the first `i` below the model's threshold count
   (`+0x244`, at most 5) whose threshold (`+0x234 + 4i`) the ratio exceeds; none gives 3. A ratio of 0
   or less gives 0. Mode 1 compares a squared distance with global thresholds instead.
@@ -15,11 +18,38 @@ A level indexes the model's LOD entries (`+0x218`, 32 bytes each). Level 3 is a 
 ratio below every threshold), so a negative ratio bias only moves each model along its own
 thresholds.
 
-`model_lod_job_b` (0x735a850) takes the model's forced LOD (`+0x248`) when it is not -1, otherwise
-`lod_select`, then with `EnableLodLevelBias` set adds `LodLevelBias` (truncated, clamped to 0..3).
-`model_lod_job_a` (0x735a4e0) uses `lod_select` alone, so the level bias does not reach it; the ratio
-bias reaches both. The two other callers (0x7353afc, 0x7353da7) colour the LOD debug view
-(`lod_debug_colors`).
+Callers of `lod_select`: `model_lod_job_a` (0x735a6e3), `model_lod_job_b` (0x735adfe), and the LOD
+debug view (0x7353afc, 0x7353da7, colours from `lod_debug_colors`).
+
+## The two draw-list jobs
+
+`model_lod_job_a` (0x735a4e0) submits the LOD entry `lod_select` picks.
+
+`model_lod_job_b` (0x735a850) makes three choices per model:
+
+1. The whole-model level: the forced LOD (`+0x248`) when it is not -1, otherwise `lod_select`; then,
+   with `EnableLodLevelBias` set, plus `LodLevelBias` (truncated, clamped to 0..3, 0x735ae0c).
+2. A level per part, inlined (`model_lod_job_b_part_lod`, 0x735af54..0x735b034): for each of the
+   model's parts (`[[model+0x28]]+0x66` of them) the ratio from the part's own bounds (centre and
+   extent at `[[model+0x28]+0x78] + 32i`), compared with the part's thresholds (`+0x1c` of each
+   32-byte entry from `[part+0x1d0] + 32i`, count `+0x16`); none exceeded gives 3. The ratio bias is
+   not applied here. The level bias is (0x735b047, same truncate and clamp), and the level goes to
+   0x700f2b0. The unbiased part ratio also feeds the running maximum (0x735afd0).
+3. A second whole-model ratio (0x735b0e6..0x735b18b), with the ratio bias, stored with the level
+   in the record handed to the model's attachments (`+0x70`), and to the running maximum (0x735b1a6).
+
+| lever | `lod_select` (job a, job b whole model) | job b per part | running maximum |
+|---|---|---|---|
+| ratio bias | yes | no | lowered, except the part ratios |
+| level bias | job b only | yes | no |
+
+## The running maximum
+
+Every LOD ratio above lands in `[[model+0x40]+0x80]+0x8` as a running maximum, the shared object
+at `[model+0x40]+0x80` being per model resource. `0x740bf7c` reads it and takes a different path
+when it exceeds 0.8. So the ratio bias also lowers that value and can change what that code does.
+Not yet grounded: what 0x740bf7c decides (streaming priority is a guess), and where the maximum is
+reset.
 
 ## The bias settings
 
