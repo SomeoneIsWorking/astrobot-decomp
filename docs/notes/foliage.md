@@ -43,23 +43,45 @@ Not yet grounded: whether anything counts the jobs per cascade; which draws of a
 grass shadow buckets (the trailing groups of some cascades, `vs_25fde180`, `vs_97734137`,
 `vs_49eed383`, are the candidates).
 
-## Instancing
+## Display lists and instancing
 
-Every instanced draw reads its instance through an index list: the vertex shader's first
-per-instance load is `index = indices[instance_id]` (`v0 = v8 << 2; buffer_load_dword` from the first
-resource) and the instance's matrices are at `index * 0x40`. `instance_arrays_bind` binds the arrays
-of instances `[first, first+count)` and either the draw's own index list or the 64-entry identity
-array `DefaultInstanceIndexArray`; `gfx_draw_indexed_instanced` issues the draw with the instance
-count. Instancing is used well beyond foliage (shadow and other vertex shaders draw most of the
-frame's ~20,000 instances).
+Traced at run time (gdb on the Linux relink, Aerial Garden on foot in the grass, 2026-12-05): every
+stage runs its display list through `display_list_run` 0x742e200 (the profiler's `DisplayListGrass`
+names only its grass call) and `display_list_execute` 0x70947a0, which builds an instance block on its
+stack (`display_list_instances` 0x4aacf0) and walks the list in `display_list_draw_items` 0x4a9e00.
+
+A display list: items at `[list]`, 0x60 bytes each, count at `+0x68`; per-item arrays of 0x40-byte
+matrices at `+0x10`, `+0x18`, `+0x20`, `+0x28` and 16-byte data at `+0x30`; per-item data offsets at
+`+0x38` (item `+0x58`) and an instance index list at `+0x40`. An item holds its material instance at
+`+0x20`, its mesh draw at `+0x28` and a sort key at `+0x58`. The walk skips an item whose `+0x20` or
+`+0x28` is null; it merges consecutive items of the same mesh and material into one draw of up to 64
+instances. `instance_arrays_bind` 0x4adf40 binds each array from the draw's first instance, which is
+the count of items drawn before it, so the arrays are indexed by item position. The draw goes through
+`mesh_draw_submit` 0x4af210 to the mesh draw's slot `+0x28`, `mesh_draw_indexed` 0x4b4a50, then
+`gfx_draw_indexed_instanced` 0x483c20.
+
+Grass lists in that frame: G-buffer 1,756 items (from `grass_gbuffer_list_run` 0x74634a9), depth
+prepass 1,273 (`grass_zprepass_list_run` 0x7465103), no null items, no per-item data offsets or index
+list (`+0x38`, `+0x40` zero). Matrices `+0x10`, `+0x18`, `+0x28` were equal and `+0x20` identity; the
+translation (row 3) is the same at the same spot in two runs, ground height 5.0. Over about two frames
+the G-buffer grass made ~720 draws per frame with 1 to 64 instances (2.4 on average), the prepass ~450.
+Only the non-culling branch ran; `display_list_draw_items` is reached from every stage, the sun shadow
+stages included (`DirShadowStage`, through 0x7094650 and 0x7094510).
+
+Instancing reaches well beyond foliage: other display lists draw most of the frame's instances.
+`DefaultInstanceIndexArray` (64 identity entries) stands in for a list without an index list.
 
 ## Density and distance
 
-Not yet grounded: a density setting. No reflected property or render setting scales grass instance
-counts or spacing. Thinning grass needs new code where a grass bucket's instanced draw is issued: draw
-`ceil(count / k)` instances and bind an index list with stride k, so the same instances stay every
-frame. The executor that hands `count` and `first` to `instance_arrays_bind` and the draw is reached
-through virtual calls and is not yet traced.
+No reflected property or render setting scales grass instance counts or spacing. A grass list can be
+thinned before it is run: keep the items whose world position hashes below a share and move them and
+their per-item arrays down in order. Position keys the choice, so the prepass and the G-buffer drop the
+same patches and a patch keeps its choice from frame to frame. The probe's `--grass-density` does this
+at the two grass call sites (astrobot-linux `astrobot_probe/grass_density.py`).
+
+Not yet grounded: whether anything reads a grass list by item position after it is run; the
+GPU-culling branch of the grass sites (0x742e790, the `_WithCulling` lists); which sun shadow stage
+lists hold grass.
 
 Not yet grounded: what the pass job's cull ratio (`+0x2c`) is compared with. `cull_ratio_default` is
 shared with other renderer code, so a shorter grass distance would rewrite the ratio load at the

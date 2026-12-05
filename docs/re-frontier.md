@@ -41,5 +41,5 @@
 ## AB-07: Foliage passes and density
 - status: partial
 - deps: AB-06
-- evidence: the grass buckets and their pass jobs (`pass_job_init`), the three grass sun shadow pass job blocks and where each resumes; every instanced draw reads its instance through an index list, the 64-entry identity array by default (docs/notes/foliage.md).
-- gap: the instanced draw executor that passes count and first to `instance_arrays_bind` (needed for a density lever); what the pass job's cull ratio is compared with; whether anything counts the shadow jobs per cascade; the effect in the running game.
+- evidence: the grass buckets and their pass jobs (`pass_job_init`), the three grass sun shadow pass job blocks and where each resumes; the display list layout, its walk (`display_list_draw_items`, merging consecutive items into instanced draws whose arrays are indexed by item position) and the two grass call sites, traced at run time (docs/notes/foliage.md).
+- gap: whether anything reads a grass list by item position after it runs; the GPU-culling branch of the grass sites; which sun shadow lists hold grass; what the pass job's cull ratio is compared with; whether anything counts the shadow jobs per cascade.
