@@ -79,6 +79,11 @@ their per-item arrays down in order. Position keys the choice, so the prepass an
 same patches and a patch keeps its choice from frame to frame. The probe's `--grass-density` does this
 at the two grass call sites (astrobot-linux `astrobot_probe/grass_density.py`).
 
+The grass lists also hold the pink tree canopies of Aerial Garden: single items whose indexed mesh
+draw (`mesh_draw_indexed_vtable`) has 18,000 to 174,000 indices, against a few thousand for a grass
+or flower clump. Thinning every item made those canopies vanish (run 2026-12-05, density 1/2), so
+the probe drops only indexed meshes of up to 16,384 indices.
+
 Not yet grounded: whether anything reads a grass list by item position after it is run; the
 GPU-culling branch of the grass sites (0x742e790, the `_WithCulling` lists); which sun shadow stage
 lists hold grass.
