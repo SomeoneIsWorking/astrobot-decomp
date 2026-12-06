@@ -52,3 +52,33 @@ The applied level is also kept in `g_gfx_settings` at `+0x3093b4` (read at 0x739
 
 The Windows AstroHybrid launcher's `fixed_1080p` option replaces the `add` in `drs_apply_level`
 with `xor r14d,r14d; nop`, pinning the applied level at 0 (1920x1080 render).
+
+## After TaaLite: post-processing at the TaaLite output size
+
+A renderer pass trace of one frame (Aerial Garden, render size scaled to 1280x720, port renderer
+`ASTROHYBRID_PASS_TRACE`) shows what runs between TaaLite and the screen. Shader hashes are the
+port renderer's; the image addresses belong to that session.
+
+- TaaLite (ps `2936e5eca99d75e7`) writes two 2432x1368 RGBA16F targets: the scene and its own
+  history; the two history targets alternate between frames.
+- cs `28fa3fb19df0370d` reads the scene with `image_load` (texel coordinates) and writes a 2432x1368
+  RGBA16F storage image.
+- ps `4dcbd39a14bd2e70` reads that image and a render-size R16G16 target and draws another
+  2432x1368 RGBA16F image.
+- Bloom: cs `0078153a1c1fb171` reads a render-size B10G11R11 target, a 1x1 RGBA32F image (exposure)
+  and the 2432x1368 image and writes 1920x1080 B10G11R11; cs `d628f0b7b6613891` halves it six times
+  (down to 30x16), cs `48bc4ef05ebce9d4` adds each level back up, the last step into the 2432x1368
+  image in place.
+- The final output pass (ps `2c3545445213721e`) reads that image with `image_sample_lz` at the
+  interpolated screen UV (any input size works), plus 1x1 images by `image_load`, and draws the
+  3840x2160 A2R10G10B10 picture; this is where the spatial step to the screen happens.
+
+So the scene stays at 2432x1368 through three post passes after TaaLite, two of them sized by it
+(texel loads, dispatch sizes, their own 2432x1368 targets). Only the final output pass would take a
+larger image as it is.
+
+TaaLite's jitter, read from its constants (current jitter in UV) and checked against the frame's
+projection (row vectors, w = -z: `m[8] = -2 jitter_uv.x`, `m[9] = +2 jitter_uv.y`), stays within
+about ±0.13 render pixel at both 1920x1080 and 1280x720 render sizes. An upscaler that expects a
+jitter sequence covering the whole render pixel (FSR 3.1's own Halton sequence spans ±0.5) gets a
+quarter of that range from this game.
