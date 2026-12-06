@@ -88,6 +88,12 @@ post passes read these sizes; no float 2432.0 or 1368.0 outside the DRS render s
 post chain has no other copy of the size. Levels 1 and 2 render at the same 2432x1368 and differ
 only in the post size.
 
+With the flag store replaced by a store of 0 (port `post_size.py`), a pass trace of level 0 (Aerial
+Garden, 1920x1080 render) shows the whole chain at 3840x2160: TaaLite reads the 1920x1080 colour and
+motion vectors and writes 3840x2160 scene and history targets, cs `28fa3fb19df0370d`, ps
+`4dcbd39a14bd2e70` and the bloom's last step write 3840x2160, the bloom's first step still writes
+1920x1080 from the render-size target, and the final output pass samples the 3840x2160 image 1:1.
+
 ## TaaLite's jitter
 
 Each frame (0x73418fb..0x73419c6) the renderer sets the jitter phase count to 16 (32 with the PS5
