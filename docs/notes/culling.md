@@ -67,7 +67,10 @@ prepass projection's `+0x24` equals the main view's.
 Static (2026-12-06). The pass job builder (`FUN_0734c410`) makes the main view's depth prepass job
 (stage `Opaque`, bucket `ZPrepass`, view `renderer+0x33620`, cull size `DepthPrePassMinRadius`) only
 when the area's `DepthPrePassEnable` (SceneParameter `+0x122`, default 1) is set
-(`depth_prepass_enable_check`, the field's only reader in the renderer copy). `DepthPrePassMinRatio`
+(`depth_prepass_enable_check`, the field's only reader in the renderer copy). Run with the branch
+forced to skip (Linux relink, Aerial Garden measure spot, 2026-12-06): the frame looked the same, and
+the 1920x1080 depth-only pass fell from 410 to 346 draws a frame; the rest of that pass is the grass
+prepass (`GrassZPrepass`, about 340 game draws). `DepthPrePassMinRatio`
 (`+0x12c`, default 0.02) goes to the prepass bucket's ratio (0x73525e9). The grass prepass
 (`GrassZPrepass`) is a job of its own.
 

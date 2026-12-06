@@ -172,7 +172,23 @@ distance or screen ratio (`culling.md`). `cull_ratio_default` is shared with oth
 a different grass value would rewrite the load at the grass jobs (0x734ea69, 0x734ec1a), not the
 constant.
 
-## Interaction field pair
+## What a grass draw is (2026-12-06)
+
+Run-time census (gdb on the Linux relink, Aerial Garden measure spot, unmodded): a display list item's
+`+0x20` points at a 0x18-byte entry record (`[rbx+0x30]` of the build, advanced by 0x18 per item):
+`+0` the material (shader family name at `[+0x90]`, e.g. `AA_AA_JsA_Grass1`, `JsPBRSingle1`), `+0x10`
+the material id. A model instance's resource name is `[[[instance]]+0x10]` (`veg_grass_blade_hexa_grad_a`).
+
+- Tall grass beside the path: `veg_grass_blade_*` models, one instance per clump, each clump one
+  mesh of many blades and one draw (about 110 draws of `veg_grass_blade_hexa_grad_a` a frame).
+  Leaving out instances removes whole clumps; the blades of a kept clump are all drawn.
+- The sprouts covering the hills: `aerial_garden_area_1v_small_leaves` and `_3v_small_leaves`, one
+  instance each, material `AA_AA_JsA_Grass1`, with about a hundred parts, each a patch of about 1 m
+  (part bounds at `[rbx+0x110] + part * 32`, centre then half-extent); some patches appear twice with
+  bounds a few cm apart.
+- Hedge and moss shells (`veg_garden_big_moss_*`) are grass instances too.
+
+
 
 Grass bends through a pair of 1024x1024 RGBA16F images (registry ids in `grass_field_ids` 0xe9a6a44;
 GPU 0x56c3f0000 and 0x56cbf0000 in Aerial Garden runs). Each frame the field simulation CS
