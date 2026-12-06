@@ -77,6 +77,17 @@ So the scene stays at 2432x1368 through three post passes after TaaLite, two of 
 (texel loads, dispatch sizes, their own 2432x1368 targets). Only the final output pass would take a
 larger image as it is.
 
+## Post size per DRS level
+
+The renderer builds one render path per DRS level (`render_path_init`, five calls at 0x73837c9 ..
+0x738394d, level in `ecx`). Each keeps its render size from `drs_size_*_u32_2` and a reduced post
+flag, set for levels 0 and 1 (`post_reduced_store`, `level < 2`). With the flag, the scene after
+TaaLite and the post passes are 2432x1368 (`post_size_select_a`, `_b`, `post_height_user`); without
+it, levels 2..4, they are 3840x2160, and so with the PS5 Pro upscaler flag. TaaLite's output and the
+post passes read these sizes; no float 2432.0 or 1368.0 outside the DRS render size arrays, so the
+post chain has no other copy of the size. Levels 1 and 2 render at the same 2432x1368 and differ
+only in the post size.
+
 ## TaaLite's jitter
 
 Each frame (0x73418fb..0x73419c6) the renderer sets the jitter phase count to 16 (32 with the PS5
