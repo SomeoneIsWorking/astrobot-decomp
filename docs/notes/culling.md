@@ -1,0 +1,63 @@
+# Display list culling
+
+Static (decomp, 2026-12-06). `display_list_build` (0x7098730) culls in two places: each instance of
+a request, then each part of a kept instance. Which tests run is set by the pass job and by its
+view record.
+
+## Pass job and view record inputs
+
+`pass_job_init` (0x7359920) stores its float argument (xmm0) at job `+0x28`, the cull size, and a
+stack integer at `+0x2c`. `pass_job_list_build` (0x70954f0) hands `display_list_build` a small
+record holding `+0x28` and a byte "`+0x2c` is 0", and copies the view record (job `+0x20`):
+`+0x00..+0x7f` and `+0x100..+0x117`.
+
+View record fields read by the cull:
+
+| field | use |
+|---|---|
+| `+0x24` | projection scale; `1 / [+0x24]` is tan(half field of view), or the half-extent of an orthographic view |
+| `+0x48` | orthographic when `abs([+0x48]) < 1e-10` |
+| `+0x60..+0x170` | six frustum planes (`view_frustum_test`) |
+| `+0x100` | camera position (xyz) |
+| `+0x110` | sphere radius; a sphere test runs when it is above 1.2e-7 |
+| `+0x114` | screen ratio cull; off when 0 or less |
+
+The renderer constructor (`view_cull_defaults` 0x733b4aa, `movabs r14,0xbf80000000000000`) gives
+`+0x110` = 0 and `+0x114` = -1 to the main camera view (`renderer+0x33490`, store 0x733b576), the
+depth prepass view (`renderer+0x33620`, 0x733b614) and the six cubemap capture views
+(`renderer+0x33af0`, stride 0x78d0, count `[renderer+0x60fc0]`, 0x733b819 to 0x733bd91); r14 is
+rewritten at 0x733be31. Per frame only their matrices and `+0x100` are rewritten (0x7343f35,
+0x7344971), so these views never cull by screen ratio or sphere. The setter at 0x7096e90 (`[rdi+0x114] = xmm0`) has
+no caller. Only the shadow views get a ratio: `dir_shadow_cull_ratio` and `spot_shadow_cull_ratio`
+store `ShadowRatioCullingPixelCount / map size` there.
+
+## Per instance (`display_list_build_cull_tests` 0x7099675)
+
+For a bucket whose enable byte is set, in order; a failed test goes to the next instance:
+
+1. Size: when a request flag (bit 2 of the build's flag byte `[rbx+0x90]`) is set and the job's cull
+   size is above 0, an instance whose world bounds half-extent (largest axis) is below the cull size
+   is dropped. The unit is world metres, not screen size: every main-view pass job passes 0.001
+   (`cull_ratio_default`), the sun cascades 0.001, 0.01 and 0.1, the depth prepass
+   `[renderer+0x1d468]`.
+2. The request's own callback (`[[rbx+0x130]]+0x10`) when request flag 0x10 is set.
+3. The view sphere (`+0x100`, `+0x110`) when its radius is set.
+4. The frustum (`view_frustum_test` 0x709c280), which also returns the planes crossed.
+
+## Per part (`display_list_build_part_ratio_cull` 0x7099b07)
+
+With view `+0x114` above 0, each part of a kept instance gets
+
+    ratio = max(part half-extent) / (|instance bounds centre - camera| * tan(half fov))   perspective
+    ratio = max(part half-extent) / half view extent                                      orthographic
+
+(the perspective divisor is computed as `tanf(atanf(1 / [+0x24]))`), and the part is left out
+(`jae` to the next part, no item, no array entries) when `ratio <= [+0x114]`. The ratio is the part's
+bounding diameter over the view height, so `+0x114 = pixels / view height` drops parts that cover
+fewer than about that many pixels, the same unit `ShadowRatioCullingPixelCount / map size` gives the
+shadow views.
+
+Setting these views' `+0x114` together keeps the depth prepass and the G-buffer culling
+the same parts as long as their projections agree: both copy the camera position from the same
+source (`[r15]` at 0x7343f35 and 0x7344971) and see the same part bounds. Not yet checked: that the
+prepass projection's `+0x24` equals the main view's.

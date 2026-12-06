@@ -8,9 +8,9 @@ in `jsm_jsa_grass*.cpp`). The strings `TallGrassInterval`, `ShortGrassInterval`,
 ## Grass passes
 
 Grass materials put their draws in buckets of their own, and the renderer makes one pass job per
-stage and bucket with `pass_job_init` (stage and bucket names, view, cull ratio):
+stage and bucket with `pass_job_init` (stage and bucket names, view, cull size; `culling.md`):
 
-| stage | bucket | cull ratio |
+| stage | bucket | cull size |
 |---|---|---|
 | Opaque | GrassZPrepass | 0 |
 | Opaque | OpaqueGrass | 0.001 (`cull_ratio_default`) |
@@ -167,9 +167,10 @@ and dropped only meshes of up to 16,384 indices.
 
 Not yet grounded: the GPU-culling branch of the grass sites (0x742e790, the `_WithCulling` lists).
 
-Not yet grounded: what the pass job's cull ratio (`+0x2c`) is compared with. `cull_ratio_default` is
-shared with other renderer code, so a shorter grass distance would rewrite the ratio load at the
-grass jobs (0x734ea69, 0x734ec1a), not the constant.
+The pass job's cull size (`+0x28`) is a world half-extent in metres compared per instance, not a
+distance or screen ratio (`culling.md`). `cull_ratio_default` is shared with other renderer code, so
+a different grass value would rewrite the load at the grass jobs (0x734ea69, 0x734ec1a), not the
+constant.
 
 ## Interaction field pair
 

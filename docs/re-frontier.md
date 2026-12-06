@@ -35,11 +35,17 @@
 ## AB-06: Shadow cascades and caster culling
 - status: partial
 - deps: AB-05
-- evidence: `DirShadowCascadeCap` clamped into the shadow setup state, the cascade count `min(cap, 3)` and one caster job per view and cascade; `ShadowRatioCullingPixelCount` over the map size as each shadow view's cull ratio (docs/notes/shadows.md).
-- gap: how the cascade splits change with fewer cascades and how the lighting shaders treat a missing one; the caster-side comparison against the cull ratio; per-area values in the level data; the draw counts in the running game.
+- evidence: `DirShadowCascadeCap` clamped into the shadow setup state, the cascade count `min(cap, 3)` and one caster job per view and cascade; `ShadowRatioCullingPixelCount` over the map size as each shadow view's cull ratio, tested per part in `display_list_build` (docs/notes/shadows.md, docs/notes/culling.md).
+- gap: how the cascade splits change with fewer cascades and how the lighting shaders treat a missing one; per-area values in the level data; the draw counts in the running game.
 
 ## AB-07: Foliage passes and density
 - status: partial
 - deps: AB-06
 - evidence: the grass buckets and their pass jobs (`pass_job_init`), the three grass sun shadow pass job blocks and where each resumes; the display list layout, its walk (`display_list_draw_items`, merging consecutive items into instanced draws whose arrays are indexed by item position) and the two grass call sites, traced at run time; statically, the draw requests per bucket, the per-frame list build into a bump allocator and its per-instance cull point, and the registry the stages read; at run time, every pass job's build (sun shadows included) through `display_list_build` with its bucket hash in the caller's frame, model instances shared by all passes, and the one canopy in the grass buckets filed as a `JsA_Grass1` material (docs/notes/foliage.md).
-- gap: where a material's `grassMaterialId` value lives (the game does not use it to file or cull; nothing in the build tells a canopy from grass); the GPU-culling branch of the grass sites; what the pass job's cull ratio is compared with; whether anything counts the shadow jobs per cascade.
+- gap: where a material's `grassMaterialId` value lives (the game does not use it to file or cull; nothing in the build tells a canopy from grass); the GPU-culling branch of the grass sites; whether anything counts the shadow jobs per cascade.
+
+## AB-08: Main view small-part culling
+- status: partial
+- deps: AB-07
+- evidence: `display_list_build`'s per-instance tests (world size, callback, sphere, frustum) and per-part screen ratio test; the renderer constructor leaves the main, depth prepass and six cubemap views' screen ratio at -1, so only shadow views cull by screen size (docs/notes/culling.md).
+- gap: whether the prepass projection matches the main view's; the draw counts and popping with a ratio set in the running game.

@@ -85,8 +85,8 @@ setup (0x70b616b) `count / SpotShadowMapSize` (`+0x73c4` over `+0x37f4`); a coun
 jobs above receive. The default is 0, so retail areas cull nothing this way unless their level data
 sets it.
 
-Not yet grounded: the caster-side comparison (which ratio of the caster is tested against it); the
-values the levels set.
+`display_list_build` tests it per part: a caster part whose largest half-extent over the view's half
+extent is not above the ratio gets no item (`culling.md`). Not yet grounded: the values the levels set.
 
 ## Distances
 
