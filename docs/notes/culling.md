@@ -61,3 +61,21 @@ Setting these views' `+0x114` together keeps the depth prepass and the G-buffer 
 the same parts as long as their projections agree: both copy the camera position from the same
 source (`[r15]` at 0x7343f35 and 0x7344971) and see the same part bounds. Not yet checked: that the
 prepass projection's `+0x24` equals the main view's.
+
+## Depth prepass and cubemap jobs
+
+Static (2026-12-06). The pass job builder (`FUN_0734c410`) makes the main view's depth prepass job
+(stage `Opaque`, bucket `ZPrepass`, view `renderer+0x33620`, cull size `DepthPrePassMinRadius`) only
+when the area's `DepthPrePassEnable` (SceneParameter `+0x122`, default 1) is set
+(`depth_prepass_enable_check`, the field's only reader in the renderer copy). `DepthPrePassMinRatio`
+(`+0x12c`, default 0.02) goes to the prepass bucket's ratio (0x73525e9). The grass prepass
+(`GrassZPrepass`) is a job of its own.
+
+The cubemap capture views render only when the area's `DynamicIblBlend` (`+0x140`, default 0) is
+above 0: then `DynamicIblUpdateCount` (`+0x144`, default 3) faces a frame (`cubemap_update_count`),
+each with two jobs, `Cubemap`/`Opaque` and `Cubemap`/`Opaque2`, cull size 0.001, 256x256
+(`cubemap_jobs`).
+
+`OcclusionCullingEnable` (`+0x134`, default 0) reaches `display_list_build` only as an argument of the
+item sort and finish `0x709d7a0` (view copy `+0x141`, pushed at 0x709ab9f); what it does there is not
+read.
