@@ -100,3 +100,11 @@ new code, so they have no lever.
 8 slices. As with the sun, the same sites pick a persistent texture from `SpotShadowMapSize`
 (`[renderer+0x1d450]`: 0x200 the texture at `+0x7674`, 0x600 the one at `+0x7670`, anything
 else the one at `+0x7672`).
+
+## GPU time of the sun shadow pass
+
+On the Linux port at the Aerial Garden measure spot (astrobot-linux plan 0001 step 2), the three
+cascades in the 2048 texture take 2.9 ms per frame unmodded and 1.55 ms with
+`ShadowRatioCullingPixelCount` 16 and the grass caster passes skipped. Half of the rest is one
+depth-only vertex shader (`vs_70c651c06dbbf1ce`, 539 draws, 9.7 M vertices). Halving the render size
+changes it by 7 %: the pass is bound by geometry, not by the map's texels.

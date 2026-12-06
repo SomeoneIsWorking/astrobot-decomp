@@ -264,3 +264,20 @@ the consumer worker's kick count once the prepare is done or skipped, and the tw
 their own kick count at `draw_extra_geometry_job_kick_count` 0x2b0b24 and
 `draw_geometry_job_kick_count` 0x2b0a1a before running the stage, yielding through
 `plt_scePthreadYield` 0x74bba40.
+
+## GPU time at the Aerial Garden measure spot
+
+Measured on the Linux port (KytyPS5 renderer, RX 6700 XT, timestamps per pass and per draw;
+astrobot-linux plan 0001 step 2), with the port's performance preset, ms per frame:
+
+- In the G-buffer (6.6 ms) the foliage vertex shaders `vs_a93d2973527d02e9` (pixel shaders
+  `3cf24e1b171c5ee5` and `c88ebedb0945c78a`) take 2.3 ms in about 100 draws of 4.1 M vertices, and
+  `vs_3a12b9a535b6126a` 0.5 ms more. The pass is bound by geometry: at half the render size it
+  costs 4 % less.
+- The flowers and hanging plants (`veg_flower_*`, `veg_hangingplant_*`) cost about 2.4 ms in all
+  passes: thinned to none, `vs_3a12b9a535b6126a|ps_3cf24e1b171c5ee5` goes from 259 G-buffer draws to
+  15, `vs_bae9b280916a8598` from 71 to 0, the prepass's `vs_a2f418eb623b22bf` from 225 to 19, and a
+  third of the `vs_a93d` G-buffer draws go too, so the flower models also have parts drawn with the
+  grass vertex shader.
+- The far flamingo flock costs about 0.4 ms (its draws use the skinned vertex shader
+  `vs_8e4a146647cf8029`).
