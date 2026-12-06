@@ -44,6 +44,16 @@ For a bucket whose enable byte is set, in order; a failed test goes to the next 
 3. The view sphere (`+0x100`, `+0x110`) when its radius is set.
 4. The frustum (`view_frustum_test` 0x709c280), which also returns the planes crossed.
 
+`display_list_build_cull` (0x7099669) runs for every instance, culling bucket or not, before these
+tests; the instance is `[rbx+0xd8]`, its model resource `[instance]` and the resource's name
+`[[instance]+0x10]` (e.g. `wildlife_flamingo_far_bg`).
+
+Aerial Garden's far flamingo flock is 243 level objects of `wildlife_flamingo_far_bg`
+(`level.lvx`: `bg` layer, animation `fly`, `ShadowCastMode` 1) under two rotating groups,
+`flamingo_far_gp1` and `flamingo_far_gp2`; no spawner or member count exists in code. At the measure
+spot (Linux relink, 2026-12-06) the flock lists about 300 items a frame in the G-buffer
+(`Opaque`/`Opaque` and `Opaque`/`Opaque2`) and none in the sun shadow maps or the depth prepass.
+
 ## Per part (`display_list_build_part_ratio_cull` 0x7099b07)
 
 With view `+0x114` above 0, each part of a kept instance gets
