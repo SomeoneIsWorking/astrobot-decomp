@@ -161,6 +161,17 @@ whose bounds centre moves.
 Draws: every grass item has its own binding, but the walk merges consecutive items of one mesh into
 instanced draws, so leaving out instances empties few draws.
 
+Flowers and hanging plants (`veg_flower_*`, `veg_hangingplant_*`) are skinned: their items carry the
+mesh's bone binding (`+0x30`, vtable 0x88ef310, `mesh_bones_bind` 0x4ad1f0) and per-instance bone
+matrices (`+0x40`, previous frame `+0x48`), and the walk never merges an item with a bone binding, so
+each flower is a draw in every pass it is listed in, though all of one model share a mesh draw,
+material id and shader. Their buckets at the Aerial Garden measure spot (Linux relink, 2026-12-06),
+per frame: `veg_flower_e` 112 and `veg_flower_a` 91 items in `OpaqueGrass` and the same in
+`GrassZPrepass`, about 120 and 90 in `OpaqueGrassShadow`; `veg_hangingplant_a`/`_b` about 75 in
+`OpaqueGrass`, 75 in `Opaque`/`Opaque2` and about 200 in the sun cascades. The animals
+(`wildlife_*`) take the same path. Instancing them would need a skinned shader that reads a bone
+palette per instance; the game has none, so only fewer instances remove their draws.
+
 The probe's first `--grass-density` (astrobot-linux b7116f7) instead compacted the G-buffer and
 prepass lists in place before they ran, dereferencing item `+0x28` without the walk's null check,
 and dropped only meshes of up to 16,384 indices.
