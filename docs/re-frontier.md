@@ -53,5 +53,5 @@
 ## AB-09: Controller and microphone input
 - status: partial
 - deps: AB-00
-- evidence: every input and pad-output import named from its NID with its call sites; `pad_open` and `pad_poll_info` read only `connected` and the touch pad resolution from the controller information; the mic module, the player's mic queries and six consumers that feed full input when the mic is muted or not the pad's own; the shipped levels' `mic_blower_trigger` objects and control-type values; the Mic support and Controller Tilt Assist options in the game's text (docs/notes/input.md).
-- gap: what writes player input +0xac; the code paths of the two accessibility options; `LocoRocoPlayerInputType`'s default; the consumers of `TouchGesture`; a mic blower observed in the running game.
+- evidence: every input and pad-output import named from its NID with its call sites; `pad_open` and `pad_poll_info` read only `connected` and the touch pad resolution from the controller information; the mic module, the player's mic queries and six consumers that feed full input when the mic is muted or not the pad's own; the shipped levels' `mic_blower_trigger` objects and control-type values; the settings menu's items and option keys (no Mic support option in 01.019; Controller Tilt Assist is `gyro_enable`); the install's AudioIn answers, which take the unusable-mic path (docs/notes/input.md).
+- gap: what writes player input +0xac; the Tilt Assist code path; `LocoRocoPlayerInputType`'s default; the consumers of `TouchGesture`; a mic blower observed in the running game.

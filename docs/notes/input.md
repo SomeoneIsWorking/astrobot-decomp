@@ -70,9 +70,21 @@ true, threshold 0.6 over 15 samples): `mini_astro_clock_tower` (soap bubble area
 (`sub_area_mic`), `light_gadget_graveyard` (castle interior `mic_platform1`, pinwheels),
 `hero_kratos` (`breakable_pillar_Special|mic`). `ps5_builder_gpu` has the `EventFlagGpuBlow` step.
 
-The game's text has an accessibility option for it: "Mic support: Change mic input operation to
-button operation." (`options_acc_mic_title`, `options_acc_mic_exp_01`). Its code path is not
-traced.
+This build (`contentVersion` 01.019.000) has no Mic support option. The text table carries
+"Mic support: Change mic input operation to button operation." (`options_acc_mic_title`,
+`options_acc_mic_exp_01`), beside hold, double-push, time-limit and photo-mode texts that are also
+unused. The settings menu is the level `ui_setting`, and its only accessibility items are
+`ui_selectable_list_item_gyro`, `_visual_support`, `_camera_shake` and `_camera_reset`. The
+executable's only option keys are `gyro_enable`, `visual_support_enable`,
+`camera_shake_reduction_enable` and `camera_reset_enable`. No capability check hides a mic entry;
+there is none to hide.
+
+With the AstroHybrid install's libSceAudioIn, the unusable-mic path is the one taken.
+`sceAudioInHqOpen` (prx 0x1a740) takes the game's arguments (48000 Hz, grain 128, type 1,
+index 0) and returns a port even when `SDL_OpenAudioDevice` fails. `sceAudioInGetSilentState`
+(0x19ee0) returns 1 without a device and 0 with one, never bit 0x4, so the game's muted query is 0.
+`sceAudioInIsPadEmbeddedMic` (0x1ad00) returns 0 for an open port. So `player_mic_unusable` is 1,
+and each consumer feeds 1.0 while the +0xac bit 31 is clear.
 
 ## Motion
 
