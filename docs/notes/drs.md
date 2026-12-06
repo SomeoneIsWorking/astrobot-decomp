@@ -84,14 +84,21 @@ Pro upscaler) and gives every camera view a jitter block: index = frame counter 
 previous index, Halton bases 2 and 3, scale 1.0 (bases and scale read from a running game,
 Aerial Garden). `view_setup` copies the block into the view record (+0x368..+0x37f).
 
-`taa_jitter_current` and `taa_jitter_previous` turn the block into an offset per axis,
-h = Halton(index + 1) - 0.5 times the scale. With `cl` set (the PS5 Pro upscaler) it is a clip-space offset
-over the given render size. With `cl` clear, the base PS5 path, it is h / 3840 and h / 2160 in UV
-whatever size the caller passes: TaaLite (`taalite_jitter_current_call`, `_previous_call`, render
-size) and the view projection (`view_jitter_call`) both take this form, and the projection's offset
-follows from the same value (row vectors, w = -z: `m[8] = -2 jitter_uv.x`, `m[9] = +2 jitter_uv.y`,
-read from TaaLite's constants and the frame's projection). So the jitter spans ±0.5 of a
-3840x2160 pixel: ±0.17 render pixel at 1280x720 (the 16-phase sequence reaches h = ±0.44, so about
-±0.15) and ±0.25 at 1920x1080. An upscaler that expects the jitter to cover the whole render pixel,
-as FSR 3.1 does (its Halton sequence spans ±0.5 of a render pixel, with
+`taa_jitter_current` and `taa_jitter_previous` turn the block into an NDC offset per axis from
+h = Halton(index + 1) - 0.5 times the scale. With `cl` set (the PS5 Pro upscaler) it is -2h and +2h
+over the given render size: h render pixels. With `cl` clear, the base PS5 path, it is h / 3840 and
+h / 2160 whatever size the caller passes. TaaLite (`taalite_jitter_current_call`, `_previous_call`,
+render size) stores the result times (-0.5, +0.5) as its UV jitter constants, and the view
+projection (`view_jitter_call`) adds it to the projection, with half of it, y negated, kept beside
+(0x734930a); the projection's offset agrees with the constants (row vectors, w = -z:
+`m[8] = -2 jitter_uv.x`, `m[9] = +2 jitter_uv.y`, read from TaaLite's constants and the frame's
+projection). So the image moves by ±0.25 of a 3840x2160 pixel: the 16-phase sequence (h up to
+±0.44) gives about ±0.07 render pixel at 1280x720 (FSR's view of TaaLite's constants in a run peaks
+at 0.073) and ±0.11 at 1920x1080. An upscaler that expects the jitter to cover the whole render
+pixel, as FSR 3.1 does (its Halton sequence spans ±0.5 of a render pixel, with
 `8 * (output width / render width)^2` phases), gets a fraction of that range from this game.
+
+TaaLite reprojects its history at the jittered UV minus the motion vector minus the previous
+jitter (`uv + jitter_now - mv - jitter_before`), so the game's motion vectors carry the jitter
+change (`jitter_now - jitter_before`) on top of the motion: jittered motion vectors, in UV, current
+minus previous.
