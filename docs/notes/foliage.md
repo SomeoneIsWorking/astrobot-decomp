@@ -198,5 +198,41 @@ before `gbuffer_stage_prepare` (thread 62) with the previous field still in the 
 frame 0x2952 `grass_zprepass_list_run` ran before `grass_field_prepare_sim`. The passes then disagree
 on the current field, which is the grass flash in astrobot-linux issue 0013.
 
-Not yet grounded: what orders a stage's prepare before the jobs that run its display lists on the
-PS5 (a job dependency the runtime breaks, or only thread priority and timing).
+### Who runs what
+
+`draw_thread_loop` 0x2a9fd0 (thread DrawThread) drives four workers per frame. Each worker is an
+object from 0x2ad490 with one job, run by `draw_worker_loop` 0x2a99e0 on its own thread:
+
+| draw thread field | thread | job | stage work |
+|---|---|---|---|
+| +0x170 | Draw Geometry | `draw_geometry_job` 0x2b09e0 | runs stage 0 (grass depth prepass list) |
+| +0x178 | Draw Extra Geometry | `draw_extra_geometry_job` 0x2b0b00 | runs stage 9 (G-buffer grass list) |
+| +0x180 | Draw Shadow | `draw_shadow_job` 0x2b0c00 | stage 1 prepare (`grass_field_prepare_sim`) |
+| +0x188 | Draw Decal | `draw_decal_job` 0x2b0d10 | stage 10 prepare |
+
+A kick is: lock the worker's mutex (+0x70), bump its kick count (+0xac), set +0xa8 = 1, signal its
+condvar (+0x98), unlock. The worker runs its job holding its mutex and ends with +0xa8 = -1; the draw
+thread waits for that on each worker before the next frame. Each job passes its own worker's kick
+count as the frame and does nothing when the draw thread's +0xb5 is clear.
+
+In mode 2 (draw thread +0x1a8 bit 1) the draw thread kicks Draw Geometry, Extra Geometry, Decal and
+Shadow, then runs the G-buffer stage prepare itself (`stage_prepare_job` stage 2, call at 0x2aa74b,
+when +0xb5 is set) and the stage 6 prepare. Mode 4 kicks Draw Geometry, Decal, Shadow and Draw Hmd
+(+0x190) and runs no stage 2 prepare. Stage table entries are at `[0xf372cf8]+0x3237c8 + stage*8`:
+stages 0 and 9 share vtable 0x8d1fd28 (+0x38 = 0x7086680 runs the render graph), stage 1 is
+0x8d34980 (+0x28 = `grass_field_prepare_sim`), stage 2 is 0x8d33e88 (+0x28 = 0x7398e00, the wrapper
+of `gbuffer_stage_prepare`).
+
+So both races have no ordering in the game: the draw thread kicks Draw Extra Geometry before it runs
+the G-buffer stage prepare, and Draw Geometry and Draw Shadow start on the same kick round. The
+threads' priorities (all 680, Draw Geometry and Extra Geometry on cores 0xf00, DrawThread on 0xff)
+order nothing either. On the Linux relink the G-buffer prepare writes the colour ids about 1.1 ms
+after the kick and the G-buffer grass list runs about 2.1 ms after it (gdb, 500 frames); a draw
+thread delayed by about a millisecond loses the race.
+
+The port syncs them (astrobot-linux `astrobot_probe/game_fixes.py`): the draw thread at
+`draw_thread_gbuffer_prepared` 0x2aa773 and Draw Shadow at `draw_shadow_job_done` 0x2b0c82 publish
+the consumer worker's kick count once the prepare is done or skipped, and the two jobs wait for
+their own kick count at `draw_extra_geometry_job_kick_count` 0x2b0b24 and
+`draw_geometry_job_kick_count` 0x2b0a1a before running the stage, yielding through
+`plt_scePthreadYield` 0x74bba40.
