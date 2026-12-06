@@ -77,8 +77,21 @@ So the scene stays at 2432x1368 through three post passes after TaaLite, two of 
 (texel loads, dispatch sizes, their own 2432x1368 targets). Only the final output pass would take a
 larger image as it is.
 
-TaaLite's jitter, read from its constants (current jitter in UV) and checked against the frame's
-projection (row vectors, w = -z: `m[8] = -2 jitter_uv.x`, `m[9] = +2 jitter_uv.y`), stays within
-about ±0.13 render pixel at both 1920x1080 and 1280x720 render sizes. An upscaler that expects a
-jitter sequence covering the whole render pixel (FSR 3.1's own Halton sequence spans ±0.5) gets a
-quarter of that range from this game.
+## TaaLite's jitter
+
+Each frame (0x73418fb..0x73419c6) the renderer sets the jitter phase count to 16 (32 with the PS5
+Pro upscaler) and gives every camera view a jitter block: index = frame counter mod the count, the
+previous index, Halton bases 2 and 3, scale 1.0 (bases and scale read from a running game,
+Aerial Garden). `view_setup` copies the block into the view record (+0x368..+0x37f).
+
+`taa_jitter_current` and `taa_jitter_previous` turn the block into an offset per axis,
+h = Halton(index + 1) - 0.5 times the scale. With `cl` set (the PS5 Pro upscaler) it is a clip-space offset
+over the given render size. With `cl` clear, the base PS5 path, it is h / 3840 and h / 2160 in UV
+whatever size the caller passes: TaaLite (`taalite_jitter_current_call`, `_previous_call`, render
+size) and the view projection (`view_jitter_call`) both take this form, and the projection's offset
+follows from the same value (row vectors, w = -z: `m[8] = -2 jitter_uv.x`, `m[9] = +2 jitter_uv.y`,
+read from TaaLite's constants and the frame's projection). So the jitter spans ±0.5 of a
+3840x2160 pixel: ±0.17 render pixel at 1280x720 (the 16-phase sequence reaches h = ±0.44, so about
+±0.15) and ±0.25 at 1920x1080. An upscaler that expects the jitter to cover the whole render pixel,
+as FSR 3.1 does (its Halton sequence spans ±0.5 of a render pixel, with
+`8 * (output width / render width)^2` phases), gets a fraction of that range from this game.
