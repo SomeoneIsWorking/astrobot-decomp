@@ -49,3 +49,9 @@
 - deps: AB-07
 - evidence: `display_list_build`'s per-instance tests (world size, callback, sphere, frustum) and per-part screen ratio test; the renderer constructor leaves the main, depth prepass and six cubemap views' screen ratio at -1, so only shadow views cull by screen size (docs/notes/culling.md).
 - gap: whether the prepass projection matches the main view's; the draw counts and popping with a ratio set in the running game.
+
+## AB-09: Controller and microphone input
+- status: partial
+- deps: AB-00
+- evidence: every input and pad-output import named from its NID with its call sites; `pad_open` and `pad_poll_info` read only `connected` and the touch pad resolution from the controller information; the mic module, the player's mic queries and six consumers that feed full input when the mic is muted or not the pad's own; the shipped levels' `mic_blower_trigger` objects and control-type values; the Mic support and Controller Tilt Assist options in the game's text (docs/notes/input.md).
+- gap: what writes player input +0xac; the code paths of the two accessibility options; `LocoRocoPlayerInputType`'s default; the consumers of `TouchGesture`; a mic blower observed in the running game.
