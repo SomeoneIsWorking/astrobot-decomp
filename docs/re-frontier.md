@@ -50,6 +50,12 @@
 - evidence: `display_list_build`'s per-instance tests (world size, callback, sphere, frustum) and per-part screen ratio test; the renderer constructor leaves the main, depth prepass and six cubemap views' screen ratio at -1, so only shadow views cull by screen size (docs/notes/culling.md).
 - gap: whether the prepass projection matches the main view's; the draw counts and popping with a ratio set in the running game.
 
+## AB-10: Main view draw distance
+- status: partial
+- deps: AB-08
+- evidence: `display_list_build`'s view sphere test drops an instance whose bounds box lies wholly beyond the view's radius (`+0x110`) from the camera; the renderer constructor gives the camera views radius 0 (off) and nothing else writes it; `DepthPrePassMaxDistance` only shortens the prepass far plane and LOD mode 1 only picks a level (docs/notes/culling.md).
+- gap: the draw counts and the far edge with a radius set in the running game; which buckets of the main view clear request flag bit 0 and so ignore the radius.
+
 ## AB-09: Controller and microphone input
 - status: partial
 - deps: AB-00

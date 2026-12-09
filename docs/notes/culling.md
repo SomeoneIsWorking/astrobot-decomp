@@ -41,7 +41,7 @@ For a bucket whose enable byte is set, in order; a failed test goes to the next 
    (`cull_ratio_default`), the sun cascades 0.001, 0.01 and 0.1, the depth prepass
    `[renderer+0x1d468]`.
 2. The request's own callback (`[[rbx+0x130]]+0x10`) when request flag 0x10 is set.
-3. The view sphere (`+0x100`, `+0x110`) when its radius is set.
+3. The view sphere (`+0x100`, `+0x110`) when its radius is set: the draw distance (below).
 4. The frustum (`view_frustum_test` 0x709c280), which also returns the planes crossed.
 
 `display_list_build_cull` (0x7099669) runs for every instance, culling bucket or not, before these
@@ -53,6 +53,33 @@ Aerial Garden's far flamingo flock is 243 level objects of `wildlife_flamingo_fa
 `flamingo_far_gp1` and `flamingo_far_gp2`; no spawner or member count exists in code. At the measure
 spot (Linux relink, 2026-12-06) the flock lists about 300 items a frame in the G-buffer
 (`Opaque`/`Opaque` and `Opaque`/`Opaque2`) and none in the sun shadow maps or the depth prepass.
+
+## Draw distance: the view sphere (`display_list_build_view_sphere` 0x70996c3)
+
+Static (2026-12-09). The engine's own per-view draw distance. `display_list_build` loads the view
+copy's radius (view `+0x110`) into `[rbx+0x2c0]` and camera position plus radius into `[rbx+0x270]`
+(0x7098b6a..0x7098ba0), and the squared radius, broadcast, into `[rbx+0x2d0]` (0x7099044..0x70990a3).
+Per instance, when the radius is above 1.2e-7 (`[0x834b004]`) and request flag bit 0 (the bit that
+also gates the frustum test) is set, it clamps the camera position into the instance's world bounds
+box (centre `[rbx+0x380]`, half-extent `[rbx+0x390]`) and drops the instance (to
+`display_list_build_next_instance`) when the squared distance from the camera to that nearest point
+is above the squared radius. So an instance is drawn while any part of its bounds box is within the
+radius, in metres; a large model whose box reaches the camera is never dropped. A dropped instance
+gets no item in any part, so its draws leave every pass of that view at once.
+
+The camera views (main, depth prepass, cubemaps) get radius 0 (off) from `view_cull_defaults`, the
+same constant as their screen ratio; the stores there are the only writes of those fields
+(`renderer+0x335a0`, `+0x33730`), and the setter `view_set_sphere_radius` (0x7096e80,
+`[rdi+0x110] = xmm0`) has no caller or pointer in the image. Retail never culls the camera views by
+distance; a radius in that constant gives them a draw distance.
+
+Other distance settings, and why they are not a draw distance:
+
+- `DepthPrePassMaxDistance` (SceneParameter `+0x124`, renderer copy `+0x1d464`): at 0x734488d the
+  prepass projection's far plane is `min([cam+0x100] + DepthPrePassMaxDistance, [cam+0x104])`,
+  read as near and far; it limits what the depth prepass covers, not what the G-buffer draws.
+- LOD selection mode 1 (`lod.md`): a squared distance against global thresholds picks a level,
+  clamped to the coarsest; it never drops a model.
 
 ## Per part (`display_list_build_part_ratio_cull` 0x7099b07)
 
