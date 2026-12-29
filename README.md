@@ -1,10 +1,20 @@
 # Astro Bot decomp
 
-Reverse engineering of **Astro Bot** (PS5, `PPSA21567`, version 01.019.000): a symbol map from our
-own work, notes on how the game works, and the tools that produced them. No matched C yet.
+Reverse engineering of **Astro Bot** (PS5, `PPSA21567`, version 01.019.000): a symbol map made
+for this repository, notes on how the game works, and the tools that produced them. No matched C yet.
 
 [astrobot-linux](https://github.com/SomeoneIsWorking/astrobot-linux) consumes this repository as a
 submodule.
+
+## Progress
+
+| `eboot.elf` | functions |
+|---|---|
+| in matched C | 0 of 316,255 (0.000 %), no code bytes |
+| named in the symbol map | 91 of 316,255 (0.029 %) |
+| of these, described by a note | 73 of 316,255 (0.023 %) |
+
+Counted by `tools/progress.py`.
 
 ## Bring your own game
 
@@ -19,7 +29,8 @@ gitignored `env-assets/`.
 | `symbols/eboot.csv` | the symbol map: address in `eboot.elf`, kind, name, note |
 | `docs/notes/` | how the game works, per subsystem |
 | `docs/re-frontier.md` | the ordered RE evidence chain |
-| `docs/prior-art.md` | other work on this build and what we may take from it |
+| `docs/prior-art.md` | other work on this build and what may be taken from it |
+| `tools/progress.py` | counts the Progress section from the executable and the symbol map |
 | `tools/xref.py` | code that loads a given string or datum (`uv run --frozen python tools/xref.py --help`) |
 | `tools/ghidra/DecompileAt.java` | Ghidra headless: decompiles the functions holding given addresses |
 
