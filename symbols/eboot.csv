@@ -198,3 +198,4 @@ address,kind,name,note
 0x00742e420,function,display_list_placeholder_next,"hands out the next placeholder buffer ids under a lock; the caller stores them at list +0x25c"
 0x0004b4a80,function,mesh_draw_indexed_indirect,"slot +0x50's end for an indexed mesh: gfx_draw_indexed_indirect with the mesh's primitive type"
 0x000484300,function,gfx_draw_indexed_indirect,"graphics context draw from an argument buffer: base from the buffer object's +0x18 through sceAgcDcbSetBaseIndirectArgs, not checked for null"
+0x00709d7a0,function,display_list_fill_arrays,"fills a built display list's per-item arrays: matrices (camera-facing for materials with flag 0x200), reciprocals, place in the group and bounds index, one culling record per group (only with job flag 0x20 and job byte +0xd1), material data; called at the end of display_list_build (0x709abd5); docs/notes/display-list-arrays.md"
