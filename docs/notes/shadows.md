@@ -7,7 +7,7 @@ field's name and offset; `scene_parameter_ctor` 0x74058a0 sets the defaults). Th
 
 | field | offset | default |
 |---|---|---|
-| DirShadowType | +0xdc | |
+| DirShadowType | +0xdc | 0 (the fit by spheres; the state's `+0x37ec`) |
 | DirShadowMapSize | +0xe0 | 1536 (enum: 2048, 1536, 1024) |
 | DirShadowFar | +0xe4 | |
 | DirShadowSplitLogRatio | +0xf4 | |
@@ -77,7 +77,7 @@ farthest cascades and every draw in them. The game's own property allows 1..3.
 fits the cascades. The splits come from 0x4d0010, a blend of even and logarithmic steps by `+0x37dc`. With `+0x37ec`
 clear each cascade is a sphere around its part of the camera's view: 0x4d03e0 makes the light's view and projection
 from the centre and radius, and the projection's translation is rounded to whole texels of the map. With `+0x37ec` set
-another fit runs, without spheres and with reversed depth. What it leaves, all matrices for row vectors:
+another fit runs, without spheres and with reversed depth. The word is the level's `DirShadowType`. What it leaves, all matrices for row vectors:
 
 | where | what |
 |---|---|
