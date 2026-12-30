@@ -62,3 +62,39 @@ In order: render targets (bits 0..10), viewports (11..14), the pipeline (bit 44,
 (20), depth bounds (58), the register at +0x6670 (60), blending per target (22..29), blend constant (30), alpha to coverage
 (31), shader resources by pipeline kind (32..43, 45..50), bit 51's records, constants (59), shader resources (52..57), then
 the rasteriser registers. Bits 11..14 survive the end of a flush; all others are cleared.
+
+## Shader resources
+
+A pipeline's kind (slot +0x38) says which stages it has and which shader record runs each (`table_shader_records` 0x8490920):
+
+| kind | stage: record |
+|---|---|
+| 1 vertex and pixel | 0: 2, 4: 1 |
+| 2 geometry | 0: 4, 3: 6, 4: 1 |
+| 3 tessellation | 0: 5, 1: 7, 2: 2, 4: 1 |
+| 4 tessellation and geometry | 0: 5, 1: 7, 2: 4, 3: 6, 4: 1 |
+| 5 compute | 5: 0 |
+
+Slot +0x28 with a stage number gives what the stage reads, lists of slot numbers with their counts: buffers +0x58, textures
++0x78, samplers +0x88, constant blocks +0x98. The 15 `gfx_stage_set_*_flush_*` functions are three loops over them, compiled
+once per kind.
+
+A resource goes to an argument of the record: its layout (record +8) holds the argument number per slot, 16 bits each,
+textures and buffers at +8 (count +0x2e), samplers at +0x18 (count +0x32). Arguments below 32 are words at record +0x10, the
+others at record +0x18; a slot the layout lacks goes to argument 0x7fff.
+
+- Samplers: 16 of 0x44 bytes a stage, 0x484 apart, with a bit each at +0x480 once made; bit 32 + stage writes all, bit
+  38 + stage all border colours, and the words at state +0x6078 single ones. A border colour that is not transparent, black
+  or white goes into a table of 128 taken from the command buffer (state +0x8cc0).
+- Textures and buffers: 0x580 bytes a stage, what was written at +0 and what is wanted at +0x2100: 128 ids (bit 15 for a
+  buffer), a byte that says the shader writes to the texture, the address last written. A texture's 32 bytes are its own +8
+  or what its slot +0x40 returns; a buffer's 16 are at +0x18. A buffer with byte +0x270 set is copied into the command buffer
+  at every flush.
+- Constant blocks: one a stage, data and version, 0x10 bytes apart, wanted at +0x60; copied whole.
+
+## Vertex buffers
+
+`gfx_vertex_buffers_flush` 0x49fba0 copies the buffer's descriptors (+0x28, count +0x230) and passes its offset list (+0x228)
+to the vertex record. `gfx_vertex_layout_flush` 0x49fcd0 reorders both by the vertex layout: for each of its attributes (+0x408
+of them, 0x20 bytes from +8, meaning +8 and index +0xa) the buffer's attribute of that meaning (four bits each at +0x250 and
++0x260), the first of the same meaning when the index is missing, and the layout's first when there is none.
