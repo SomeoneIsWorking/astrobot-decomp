@@ -49,6 +49,10 @@ run in the port's `render_stages_test`:
 
 Outside the blocks a level's five stages have 20 to 23 MiB of textures and buffers of their own.
 
+The settings hold the stages in use at +0x3237d8 (main), +0x3237c8 and +0x323810 (geometry),
++0x323818 and +0x3237f8; a main stage has its render path at +0x80, and that its width at +0x148,
+height at +0x14c, reduced post flag at +0x150 and level at +0x154.
+
 ## The VariableResolution controller
 
 `drs_update` (0x73e59b0) belongs to the game variables `VariableResolution` {`Enable`, on by
@@ -148,6 +152,17 @@ Garden, 1920x1080 render) shows the whole chain at 3840x2160: TaaLite reads the 
 motion vectors and writes 3840x2160 scene and history targets, cs `28fa3fb19df0370d`, ps
 `4dcbd39a14bd2e70` and the bloom's last step write 3840x2160, the bloom's first step still writes
 1920x1080 from the render-size target, and the final output pass samples the 3840x2160 image 1:1.
+
+A main stage with the 4K post path for level 0, made as the loop of `world_stages_build` makes one
+(`main_stage_create` with `g_gfx_allocator`, then `main_stage_init` with the level's two geometry
+stages and world+0x16d0) with the flag cleared, has 167 textures, ten of them other than level 0's
+own. It fills +0x323888 to 158.3 MiB, +0x323848 to 31.9 and +0x3238a8 to 4.2, and has 15.4 MiB of
+its own. Level 2's main stage lies on textures of the level's other stages in six places, this one
+in five of them.
+
+`world_frame_level_taken` (0xc62812) has the frame's level in `ecx` and the changed flag in `dl`,
+stored just before at world+0x260 and +0x264. A frame whose post size changes at the same level
+(1 to 2, or one of the stages above) needs the flag raised there: the game compares levels only.
 
 ## TaaLite's jitter
 
