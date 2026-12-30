@@ -10,7 +10,7 @@ code only ties rows with known ids to the player's save. Static reading, 2026-12
 | `ui_setting_window` | links the scroller, the button guide, `UiTab` and, with HDR on, `UiTabHdr` |
 | `ui_page_scroller` | `Slots`: one page each, a link to its list and `IsHdr` (skipped without HDR) |
 | `ui_selectable_list`, `ui_selectable_list_toggle` | a page; `Items` are the UUIDs of its rows |
-| `ui_selectable_list_item`, `ui_selectable_list_toggle_item` | a row: `Id`, title, `ShowItems`, and `Selections` with `Order`, `Id` and highlight `Bg` |
+| `ui_selectable_list_item`, `ui_selectable_list_toggle_item` | a row: `Id`, title, `ShowItems`, and `Selections` with `Order`, `Id` and highlight `Bg`; a plain row's name their value's `Text` instead, one place through which any number of values slides |
 | `ui_localized_text` | `DefinitionName`, a name in `data/common/text_definitions.xml`, which gives font and text name |
 | `ui_tab` | `Backgrounds`, the L1 and R1 buttons and one `Slots` entry, an icon, per page |
 
@@ -19,6 +19,18 @@ it loads: `Resources` (odx, text definitions, lox) and `References` (animations)
 
 Pages, rows and selections are counted at run time; no number is fixed in the code. A list's own position only parks it: the
 scroller places a page when it opens or turns to it. Opening starts at the first page.
+
+## Tab bar
+
+The bar (`nx_ui_guide_tub_base`, 800x200) has the icons and the round ends painted in: camera, hand and sun; `~~option_2`
+camera and hand. The lit tabs (`nx_ui_guide_tub_item`, 280x280) are shaped for their place: camera left end; `~~option_2`
+hand, middle; `~~option_3` sun, right end; `~~option_4` hand, right end. The collection screen's bar has none of that:
+`nx_ui_guide_tub_base~~collectible` with five marks a step of 1 apart, lit by `nx_ui_guide_tub_item~~collectible_1`;
+`~~counter` is an empty bar. No other tab icon is in the game's UI textures.
+
+A variation (`~~`) is a small `.odxb` that names its texture, `asset/graphic/prein/ui/textures/<name>.tif` for
+`data/prein/ui/gfx/<name>.gnfp`. These are BC7 sRGB in 64 KB blocks, the largest mip last; a block's address bits from 4 up are
+y0 y1 x0 x1 y2 x2 y3 x3 y4 x4 y5 x5 of its 4x4 texel element.
 
 ## Code
 
@@ -39,7 +51,7 @@ scroller places a page when it opens or turns to it. Opening starts at the first
 |---|---|
 | page slot | +0x110 toggle list handle, +0x118 plain list handle, +0x23f `IsHdr` |
 | list | +0x700, +0x708 row handles, +0x718 filled, +0x71c current row, +0x808, +0x810 `Items` |
-| row | +0x641 selected, +0x644 current selection, +0x678, +0x680 selections, +0x690 callback (`std::function`), +0x700 id |
+| row, both kinds | +0x641 selected, +0x644 current selection, +0x678, +0x680 selections, +0x690 callback (`std::function`), +0x700 id |
 | selection | +0x158 id, +0x1d8, +0x1e0 highlight links |
 | scroller | +0x788, +0x790 pages, +0x7a0 page, +0x7ac HDR |
 | handle | +0 count (16 bit), +2 nonzero once the object is gone, +8 object; `handle_retain` 0x2d0 and `handle_release` 0x2e0 store the new count at `rsi`, `handle_free` 0xf0f140 at zero |

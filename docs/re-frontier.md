@@ -66,4 +66,10 @@
 - status: partial
 - deps: AB-00
 - evidence: the menu's level data, the function that ties rows to the player's save, the row, list and scroller functions, and the layouts they read (docs/notes/options-menu.md).
-- gap: a page added to the level seen in the running game; the tab icons' textures; the save record's layout beyond four values.
+- gap: a page added to the level seen in the running game; the save record's layout beyond four values.
+
+## AB-12: Sound engine
+- status: partial
+- deps: AB-00
+- evidence: the 32 categories with their names and what the shipped banks put in each, how a category's gain is made up, who sets which slot, the types of the output ports and what each grain hands to them (docs/notes/sound.md).
+- gap: no category of speech was found; the duckers' requests; the scripts' opcodes beside 0xd5 and 0xd6.
