@@ -1,0 +1,62 @@
+# Options menu
+
+The settings menu is level data: `data/prein/levels/ui_setting/level.lvx` holds the pages, rows, labels and tab icons, and
+code only ties rows with known ids to the player's save. Static reading, 2026-12-30.
+
+## Level
+
+| lox | what |
+|---|---|
+| `ui_setting_window` | links the scroller, the button guide, `UiTab` and, with HDR on, `UiTabHdr` |
+| `ui_page_scroller` | `Slots`: one page each, a link to its list and `IsHdr` (skipped without HDR) |
+| `ui_selectable_list`, `ui_selectable_list_toggle` | a page; `Items` are the UUIDs of its rows |
+| `ui_selectable_list_item`, `ui_selectable_list_toggle_item` | a row: `Id`, title, `ShowItems`, and `Selections` with `Order`, `Id` and highlight `Bg` |
+| `ui_localized_text` | `DefinitionName`, a name in `data/common/text_definitions.xml`, which gives font and text name |
+| `ui_tab` | `Backgrounds`, the L1 and R1 buttons and one `Slots` entry, an icon, per page |
+
+Texts are in `data/common/game_text.xml` under `<armadillo><langs><LANG>`; its `<ids>` are not read. A level also lists what
+it loads: `Resources` (odx, text definitions, lox) and `References` (animations), each sorted.
+
+Pages, rows and selections are counted at run time; no number is fixed in the code. A list's own position only parks it: the
+scroller places a page when it opens or turns to it. Opening starts at the first page.
+
+## Code
+
+| function | address | what |
+|---|---|---|
+| `ui_page_options_bind` | 0x2309a40 | for each option of the game: finds its row on the page (`rdi`, a slot), selects the saved value, installs the callback. A page without the row is passed over |
+| `ui_page_lists_resolve` | 0x2309850 | the slot's list link to a handle; runs before the bind |
+| `ui_toggle_list_fill`, `ui_plain_list_fill` | 0x2313670, 0x23215e0 | a list's rows from its `Items`, once (+0x718) |
+| `ui_toggle_list_find_row`, `ui_plain_list_find_row` | 0x2314d00, 0x2322c50 | (handle *out, list, string *id); out is null without the row |
+| `ui_toggle_row_select`, `ui_plain_row_select` | 0x2318be0, 0x2327290 | (row, string *selection id): current index and highlight, no callback |
+| `ui_toggle_row_previous`, `ui_toggle_row_next` | 0x2316a50, 0x2316d00 | steps with wrap, animates, calls the row's callback with a copy of the selection's id |
+| `ui_plain_row_previous`, `ui_plain_row_next` | 0x23250a0, 0x23252e0 | the same for plain rows |
+| `ui_scroller_value_previous`, `ui_scroller_value_next` | 0x2308b20, 0x2308c90 | the pad's left and right on the current row |
+| `ui_scroller_page_next`, `ui_scroller_page_previous` | 0x2310a80, 0x230f1d0 | wrap over the pages |
+| `ui_option_ids_init` | 0x2312560 | the option and selection id strings, 0xf2ad408 to 0xf2ad700 |
+
+| object | fields |
+|---|---|
+| page slot | +0x110 toggle list handle, +0x118 plain list handle, +0x23f `IsHdr` |
+| list | +0x700, +0x708 row handles, +0x718 filled, +0x71c current row, +0x808, +0x810 `Items` |
+| row | +0x641 selected, +0x644 current selection, +0x678, +0x680 selections, +0x690 callback (`std::function`), +0x700 id |
+| selection | +0x158 id, +0x1d8, +0x1e0 highlight links |
+| scroller | +0x788, +0x790 pages, +0x7a0 page, +0x7ac HDR |
+| handle | +0 count (16 bit), +2 nonzero once the object is gone, +8 object; `handle_retain` 0x2d0 and `handle_release` 0x2e0 store the new count at `rsi`, `handle_free` 0xf0f140 at zero |
+| string | 0x28 bytes: +8 16 inline bytes or a pointer, +0x18 size, +0x20 capacity (inline below 0x10) |
+
+A `std::function` is a 0x20 byte buffer with the callable's pointer at +0x20. The callable's vtable: +0x00 copy to, +0x08 move
+to, +0x10 call, +0x18 type, +0x20 destroy (`esi` 1 when it is on the heap), +0x28 target. `std_function_swap` 0xdd6ab0 puts
+one in place.
+
+## Values
+
+| option id | get | set (value, save) |
+|---|---|---|
+| horizontal camera | 0x4d3e580 | 0x4d3e450 |
+| vertical camera | 0x4d3e800 | 0x4d3e6d0 |
+| HDR brightness | 0x4d3ea80 | |
+| camera shake | 0x4d3f360 | 0x4d3f4b0 |
+
+They are part of the player's save record; 0x4d34370 saves it. Accessibility rows also hold tilt assist, visual aid and
+camera assist. No sound, language or picture option is in this menu besides HDR brightness.
