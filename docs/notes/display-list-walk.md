@@ -40,7 +40,8 @@ flag that picks the material hook's value.
    +0x130, +0x1b0, +0x1f0, +0x230, +0x240, then the material hook.
 4. A new mesh binds its buffers (mesh slot +0x18 gives a vertex and an index buffer id). When either resource is missing the
    item is dropped.
-5. The material's halfword +0x5c is a stencil reference written to the state (+0x70a8, with +0x66a0 = 2, or 0 for 0xffff).
+5. The material's halfword +0x5c is a vertex layout id written to the state (+0x70a8, with +0x66a0 = 2, or 0 for 0xffff);
+   `gfx_state_flush` picks the vertex descriptors by it (`draw-layer.md`).
 6. The item joins the group; one that cannot merge is drawn at once.
 
 A group is drawn by the item's bone binding, the instance block, the material's per-item data (slot +0x40), then the
