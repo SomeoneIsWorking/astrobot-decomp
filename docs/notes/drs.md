@@ -32,7 +32,22 @@ changed" at +0x264. `world_stages_select` (0xc61530) then points `g_gfx_settings
 stages of that level and writes `+0x3093b4`, `+0x3093b8` (this frame's level and the last one's).
 `world_stages_build` (0xc60140) builds the stages: for each of the five levels a main stage
 (world+0x1600, a render path) and four more objects (world+0x1628, +0x1650, +0x1678, +0x16a0),
-arrays of five pointers each.
+arrays of five pointers each. `main_stage_init` (0x7383740) takes level 5 as a mark: it then builds
+all five render paths one after the other (`main_stage_all_levels_test`).
+
+The render targets lie in four blocks of memory that every level fills from the start, so the levels
+share them. 0x736c0d3 sizes them (the second value with the PS5 Pro upscaler; the third block has
+204 MiB with the byte `+0x308b09`). How far each level fills them, in MiB, from the game's own loop
+run in the port's `render_stages_test`:
+
+| block, at `g_gfx_settings` | size | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|---|
+| +0x323888 | 466, 516 | 120.7 | 134.7 | 172.3 | 205.1 | 227.8 |
+| +0x323828 | 376, 348 | 108.0 | 161.8 | 161.8 | 285.4 | 367.8 |
+| +0x323848 | 180 | 72.2 | 72.2 | 72.2 | 97.5 | 127.5 |
+| +0x3238a8 | 16 | 4.2 | 6.7 | 6.7 | 11.9 | 15.8 |
+
+Outside the blocks a level's five stages have 20 to 23 MiB of textures and buffers of their own.
 
 ## The VariableResolution controller
 
