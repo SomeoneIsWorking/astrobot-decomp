@@ -1,16 +1,56 @@
 # Dynamic resolution
 
-The DRS controller keeps a step at `[this+0x28]` and a base at `[this+8]`, and applies
-`[this+0xC] = clamp(base + step, 0, 4)`: five levels, a higher level a larger render.
+Five levels, a higher level a larger render. Two controllers exist; the first one picks the level.
 
-- `drs_update` (0x73e59b0) runs per frame. Under budget for 31 frames in a row (counter
-  `[this+0x24]`), the step goes up, up to `[this+0x30]`. Over budget, the step goes down, but not
-  below what `drs_min_step` (0x73e5ae0) returns.
+## The controller of the world
+
+An object at world+0x23c8 (world = the object `g_world` points to). `world_drs_update` (0xc63170)
+copies the limits `g_gfx_settings+0x3093bc` (lowest) and `+0x3093c0` (highest) into it, resets it
+when a limit or the dirty byte `+0x3093c4` changed, and calls `drs_controller_update` (0x6ff8d70)
+with the frame's GPU time.
+
+| field | meaning | start value |
+|---|---|---|
+| +0x08 | `f64[]`: learned ratio of the times of two neighbouring levels | |
+| +0x20, +0x24 | highest and lowest level | 4, 0 |
+| +0x28 | the level (world+0x23f0) | 4 |
+| +0x2c, +0x30 | level of the last update, frames since the last change | 4, 0 |
+| +0x38, +0x40 | smoothed time (weight +0x80 of the old one), the one before | |
+| +0x48 | target, 1/60 s | |
+| +0x58, +0x60 | one level down above target times this, one up below target times this | 1.0, 0.5 |
+| +0x68, +0x70 | the factor for "the next level up would still fit" (+0x70 at the lowest level) | 0.9, 0.99 |
+| +0x88 | frames after a change that decide nothing | 4 |
+
+It moves one level at a time and only while the level is above the lowest or below the highest, so
+it never leaves the limits. A reset (`drs_controller_reset`, 0x6ff8b00) starts it at level 0. The game sets the highest level to 2 or 4 (0x6e67fb1, 0x6e697a7,
+0x6e71c2c).
+
+`world_frame_begin` (0xc627d0) takes the level once per frame: the fixed level
+(`g_gfx_settings+0x3093b0`) when the switch `+0x308ad5` is on, else the controller's. It keeps it at
+world+0x18e8 (the one before at +0x18ec) and gives it to the frame at world+0x260, with "level
+changed" at +0x264. `world_stages_select` (0xc61530) then points `g_gfx_settings` at the render
+stages of that level and writes `+0x3093b4`, `+0x3093b8` (this frame's level and the last one's).
+`world_stages_build` (0xc60140) builds the stages: for each of the five levels a main stage
+(world+0x1600, a render path) and four more objects (world+0x1628, +0x1650, +0x1678, +0x16a0),
+arrays of five pointers each.
+
+## The VariableResolution controller
+
+`drs_update` (0x73e59b0) belongs to the game variables `VariableResolution` {`Enable`, on by
+default; `AsProduct`}. It keeps a step at `[this+0x28]` and a base at `[this+8]`, and applies
+`[this+0xC] = clamp(base + step, 0, 4)`.
+
+- Under budget for 31 frames in a row (counter `[this+0x24]`), the step goes up, up to
+  `[this+0x30]`. Over budget, the step goes down, but not below what `drs_min_step` (0x73e5ae0)
+  returns.
 - `drs_apply_level` (0x73e5ab1) is the `add r14d,[rbx+8]; mov [rbx+0xC],r14d` that stores the
   applied level.
 - `drs_levels` (0x8e500a0) holds each level's name, pixel budget and two frame budgets
   (16.67 ms); the controller only uses the ratio of the next level's pixels to this one's
   (`0.85 * ratio` against the frame time).
+- Its result reaches the picture only through `drs_scene_level` (0x73e5c10), called at 0x733d1c4
+  when the frame's byte +0x235 (renderer+0x1d575) is set: a new level becomes the base and is
+  returned as it is, the same level again returns `[this+0xC]`. What sets that byte is not found.
 
 ## Level to render size
 
