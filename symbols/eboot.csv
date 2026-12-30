@@ -297,3 +297,6 @@ address,kind,name,note
 0x0004713e0,function,shader_record_renew,"new argument memory for a shader record before its arguments change; docs/notes/draw-layer.md"
 0x0088eef18,data,vtable_shader_constants,"the shader constants object; docs/notes/draw-layer.md"
 0x008d426f0,data,table_shader_constants_flush,"the constants flush of each pipeline kind; docs/notes/draw-layer.md"
+0x0070b7c30,function,dir_shadow_cascades_fit,"fits the sun shadow cascades to the camera (state, camera, sun direction, parameters, flags, more flags): view, projection, map and inverse matrices, sphere and caster view record of each; docs/notes/shadows.md"
+0x0004c81e0,function,frustum_planes_from_matrix,"six planes (0x60 bytes) into rdi from the view-projection matrix rsi; the ones of the shadow caster view records"
+0x000480300,function,gfx_depth_target_clear,"clears a slice of a depth texture by a draw (context, texture id, slice, mip, 2 depth | 4 stencil, values, flush); the sun shadow stage calls it once for its slice"

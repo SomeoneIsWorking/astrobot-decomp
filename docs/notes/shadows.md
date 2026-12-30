@@ -73,8 +73,32 @@ named `DirShadow` / `Shadowmap` (0x734ce98), with a 0x190-byte record per cascad
 `DirShadowCascadeCap` is the number of sun shadow caster passes per frame: a lower cap drops the
 farthest cascades and every draw in them. The game's own property allows 1..3.
 
-Not yet grounded: how `dir_shadow_cascade_setup` spreads `DirShadowFar` over fewer cascades (the
-split uses `DirShadowSplitLogRatio`), and how the lighting shaders treat a missing cascade.
+`dir_shadow_cascades_fit` (0x70b7c30, called by the setup with the state, the camera and the sun's direction)
+fits the cascades. The splits come from 0x4d0010, a blend of even and logarithmic steps by `+0x37dc`. With `+0x37ec`
+clear each cascade is a sphere around its part of the camera's view: 0x4d03e0 makes the light's view and projection
+from the centre and radius, and the projection's translation is rounded to whole texels of the map. With `+0x37ec` set
+another fit runs, without spheres and with reversed depth. What it leaves, all matrices for row vectors:
+
+| where | what |
+|---|---|
+| `[+0x88]` + 0x40 i | projection, depth 0 to 1 |
+| `[+0x88]` + 0x100 + 0x40 i | view, its depth less the bias `+0x37d8` |
+| `[+0x88]` + 0x200 + 0x10 i | the light's position |
+| `[+0x88]` + 0x240 / 0x250 / 0x268 | sun direction / split distances / flags |
+| `[+0x98]` + 0x40 i | world to map coordinates (0 to 1, y down), transposed, without the bias |
+| `[+0xb8]` + 0x40 i | its inverse, transposed |
+| `+0x3820` + 0x10 i | sphere: centre and squared radius |
+| `+0x3cb0` + 0x190 i | caster view record: projection, view `+0x40`, light position `+0x100`, cull ratio `+0x114`, six planes `+0x130` |
+
+`shadow_cascade_jobs` hands cascade i the sphere of cascade i - 1 (radius times 1 - `[renderer+0x22e74]` with the 3072 map), and zeros to the first;
+casters inside it are taken not to be needed again. The setup also copies the first two spheres and the three map
+matrices into the lighting constants.
+
+`dir_shadow_stage_draw` clears its slice with `gfx_depth_target_clear` (0x480300, a draw with depth 1) and then draws the
+cascade's lists. The slices persist, so a pass that neither clears nor draws keeps last frame's map.
+
+Not yet grounded: which function drops the casters inside the given sphere, and how the lighting shaders treat a
+missing cascade.
 
 ## Caster culling by size
 
