@@ -17,8 +17,13 @@ code only ties rows with known ids to the player's save. Static reading, 2026-12
 Texts are in `data/common/game_text.xml` under `<armadillo><langs><LANG>`; its `<ids>` are not read. A level also lists what
 it loads: `Resources` (odx, text definitions, lox) and `References` (animations), each sorted.
 
-Pages, rows and selections are counted at run time; no number is fixed in the code. A list's own position only parks it: the
-scroller places a page when it opens or turns to it. Opening starts at the first page.
+Pages, rows and selections are counted at run time; no number is fixed in the code. Opening shows
+every page at once and starts at the first; only their places keep the pages apart. A list lies at its own `Position` until the
+scroller moves it: opening parks the page it was left on (x 1000) and puts the first at 0, a turn of the page parks the one it
+leaves. So the first page is the only one the level may place at 0; the game's others are 40 apart.
+
+A page's banner is a box and a text below the list. Nothing shows them but the rows that name them in `Header`; the first row
+of each page does.
 
 ## Tab bar
 
@@ -44,16 +49,20 @@ y0 y1 x0 x1 y2 x2 y3 x3 y4 x4 y5 x5 of its 4x4 texel element.
 | `ui_toggle_row_previous`, `ui_toggle_row_next` | 0x2316a50, 0x2316d00 | steps with wrap, animates, calls the row's callback with a copy of the selection's id |
 | `ui_plain_row_previous`, `ui_plain_row_next` | 0x23250a0, 0x23252e0 | the same for plain rows |
 | `ui_scroller_value_previous`, `ui_scroller_value_next` | 0x2308b20, 0x2308c90 | the pad's left and right on the current row |
-| `ui_scroller_page_next`, `ui_scroller_page_previous` | 0x2310a80, 0x230f1d0 | wrap over the pages |
+| `ui_scroller_show`, `ui_scroller_hide` | 0x2308e50, 0x2308ee0 | the scroller's vtable +0x288, +0x290: every page's list |
+| `ui_scroller_open_first` | 0x2309320 | parks the current page, places page 0 |
+| `ui_scroller_page_next`, `ui_scroller_page_previous` | 0x2310a80, 0x230f1d0 | wrap over the pages; `ui_scroller_turn_update` 0x2307bb0 moves both each frame, `ui_scroller_turn_end` 0x2311170 parks the old one |
+| `ui_page_place` | 0x2308220 | puts a page's list at a place |
+| `ui_toggle_row_show`, `ui_toggle_row_hide` | 0x2318040, 0x2318450 | the row's `Header`, title, texts and highlight; plain rows 0x23262d0, 0x23267c0 |
 | `ui_option_ids_init` | 0x2312560 | the option and selection id strings, 0xf2ad408 to 0xf2ad700 |
 
 | object | fields |
 |---|---|
 | page slot | +0x110 toggle list handle, +0x118 plain list handle, +0x23f `IsHdr` |
 | list | +0x700, +0x708 row handles, +0x718 filled, +0x71c current row, +0x808, +0x810 `Items` |
-| row, both kinds | +0x641 selected, +0x644 current selection, +0x678, +0x680 selections, +0x690 callback (`std::function`), +0x700 id |
+| row, both kinds | +0x640 selected, +0x641 usable, +0x644 current selection, +0x678, +0x680 selections, +0x690 callback (`std::function`), +0x700 id, +0x788 `Header` |
 | selection | +0x158 id, +0x1d8, +0x1e0 highlight links |
-| scroller | +0x788, +0x790 pages, +0x7a0 page, +0x7ac HDR |
+| scroller | +0x788, +0x790 pages, +0x7a0 page, +0x7ac HDR; a turn: +0x6f8 page coming in, +0x730 page going out, +0x7a4 its time, +0x658 state (1 next, 2 previous, 3 over) |
 | handle | +0 count (16 bit), +2 nonzero once the object is gone, +8 object; `handle_retain` 0x2d0 and `handle_release` 0x2e0 store the new count at `rsi`, `handle_free` 0xf0f140 at zero |
 | string | 0x28 bytes: +8 16 inline bytes or a pointer, +0x18 size, +0x20 capacity (inline below 0x10) |
 
