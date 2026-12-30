@@ -320,6 +320,7 @@ address,kind,name,note
 0x002308ee0,function,ui_scroller_hide,"(scroller, bool): hides every page's list, vtable +0x290"
 0x002309320,function,ui_scroller_open_first,"parks the current page at x 1000 and places page 0; other pages stay where they are"
 0x002308220,function,ui_page_place,"(slot, const vec4 *): the place of a page's list, through its vtable +0x110"
+0x002307880,function,ui_scroller_update,"(scroller, seconds in xmm0): the scroller's frame, vtable +0x58; runs its state, a turn among them"
 0x002307bb0,function,ui_scroller_turn_update,"(scroller, seconds in xmm0): moves the pages of a turn; state 3 (+0x658) once both are there"
 0x002311170,function,ui_scroller_turn_end,"parks the outgoing page (scroller at rdi+8, +0x730) at x 1000"
 0x002318040,function,ui_toggle_row_show,"(row, bool): shows what the row links: Header (+0x788), title, texts, highlight"

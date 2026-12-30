@@ -50,6 +50,7 @@ y0 y1 x0 x1 y2 x2 y3 x3 y4 x4 y5 x5 of its 4x4 texel element.
 | `ui_plain_row_previous`, `ui_plain_row_next` | 0x23250a0, 0x23252e0 | the same for plain rows |
 | `ui_scroller_value_previous`, `ui_scroller_value_next` | 0x2308b20, 0x2308c90 | the pad's left and right on the current row |
 | `ui_scroller_show`, `ui_scroller_hide` | 0x2308e50, 0x2308ee0 | the scroller's vtable +0x288, +0x290: every page's list |
+| `ui_scroller_update` | 0x2307880 | (scroller, seconds): its frame, vtable +0x58: its children, then its state's step, a turn among them |
 | `ui_scroller_open_first` | 0x2309320 | parks the current page, places page 0 |
 | `ui_scroller_page_next`, `ui_scroller_page_previous` | 0x2310a80, 0x230f1d0 | wrap over the pages; `ui_scroller_turn_update` 0x2307bb0 moves both each frame, `ui_scroller_turn_end` 0x2311170 parks the old one |
 | `ui_page_place` | 0x2308220 | puts a page's list at a place |

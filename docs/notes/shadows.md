@@ -20,7 +20,8 @@ field's name and offset; `scene_parameter_ctor` 0x74058a0 sets the defaults). Th
 The game thread fills a `SceneParameter` per frame and hands it to the frame data with
 `scene_frame_set_scene_parameter` (0x73e92b0, a 0x23e-byte copy to frame `+0x120`; three callers).
 `renderer_begin_frame` (0x733cfa0) copies it again into the renderer at `+0x1d340`
-(0x733d03c). Every shadow reader below reads that renderer copy, so field `+N` is renderer
+(0x733d03c), before anything in it reads a setting: `renderer_prepare_frame` below is a part of the same function, which
+ends at 0x73485b0. Every shadow reader below reads that renderer copy, so field `+N` is renderer
 `+0x1d340+N`.
 
 `renderer_prepare_frame` (the code around 0x7345ae9..0x7345be7) turns the copy into the renderer's
