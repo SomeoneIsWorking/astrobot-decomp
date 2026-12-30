@@ -92,6 +92,23 @@ others at record +0x18; a slot the layout lacks goes to argument 0x7fff.
   at every flush.
 - Constant blocks: one a stage, data and version, 0x10 bytes apart, wanted at +0x60; copied whole.
 
+## Shader constants
+
+The object at state +0x8 (vtable 0x88eef18) keeps the constant slots of the six stages, 0x248 bytes a stage from +0x50, and the
+pipeline and its kind at +0xe00 and +0xe08. In a stage: +0 its arena, from +0x8 fourteen slots of 0x28 bytes, +0x238 a mask of
+changed slots, +0x240 the pipeline's stage. A slot: +0 its state (1 own data, 2 an address given, 0 none), +0x8 data, +0x10 size,
+byte +0x14 already copied, +0x18 its 16-byte descriptor. Vtable slots: +0x20 set the pipeline, +0x28 write a block by name,
++0x40 bind a buffer resource by stage and slot, +0x50 bind an address by slot, +0x60 flush.
+
+An address bound by slot gets a descriptor of stride 16 and (size + 15) / 16 records. The flush is one function per pipeline kind
+(`table_shader_constants_flush` 0x8d426f0) and goes over every constant slot the pipeline's stage reads (list +0x68, count +0x70),
+changed or not: own data is copied into command buffer memory once, then the descriptor goes to the argument the layout names
+(+0x20, count +0x34). So a draw writes the descriptors of all its constant slots again, also when one changed.
+
+A changed pipeline or resource first gives the shader record new memory (`shader_record_renew` 0x4713e0, from the pipeline's slot
++0x20): a new block for the arguments in registers, with the old values copied, and new memory for the arguments past 32. The
+memory a stage reads its arguments from is therefore at a new address in every draw that changed one.
+
 ## Vertex buffers
 
 `gfx_vertex_buffers_flush` 0x49fba0 copies the buffer's descriptors (+0x28, count +0x230) and passes its offset list (+0x228)
