@@ -6,11 +6,11 @@ and parts are drawn at all; the walk (display-list-walk.md) only merges what it 
 
 ## Arguments
 
-`rdi` the pass job, `rsi` services (+0 scratch allocator, +8 frame allocator, +0x10 mesh picker, +0x18 the thread's number),
+`rdi` the build job (made from a pass job, draw-requests.md), `rsi` services (+0 scratch allocator, +8 frame allocator, +0x10 mesh picker, +0x18 the thread's number),
 `rdx` the holder of the request array, `rcx` a filter, `r8d` room for items, `r9d` number of requests, on the stack a
 `std::function` that makes sort keys (may be empty). Returns the list; null without a scratch allocator, room or requests.
 
-| pass job | |
+| build job | |
 |---|---|
 | +0x10, +0x50 | projection and view matrix |
 | +0x90, +0xa0 | camera position, view radius (0: none) |
@@ -25,15 +25,15 @@ and parts are drawn at all; the walk (display-list-walk.md) only merges what it 
 | +8, +0xc | smallest world half size; sort front to back |
 | slot +0x10, +0x18, +0x20 | accepts a bounds box, a material, a model instance |
 
-## A request (0x9c bytes used)
+## A request (0x9c bytes used; who files them: draw-requests.md)
 
 +0x00 model, +0x08 model instance, +0x10 part bounds, +0x18 which part groups show, +0x20 parts, +0x28 node matrices, +0x30
-and +0x38 copies' matrices and the previous frame's, +0x40 per-copy data (0x10 each), +0x48 per-copy flags, +0x58 materials by
+and +0x38 copies' matrices and the previous frame's, +0x40 per-copy data (0x10 each), +0x48 per-copy flags, +0x50 per-part values (0x50 each), +0x58 materials by
 the part's slot, +0x60 per-part data, +0x68 the listener's value, +0x70 bounds, +0x90 number of copies (0: the model itself),
-+0x94 number of parts, +0x9a options (1: one depth for all parts, 2: no culling bounds), +0x9b culling (1 view, 2 bounds per
++0x94 number of parts, +0x9a options (1: one depth for all parts, 2: no culling bounds, 4: a single part), +0x9b culling (1 view, 2 bounds per
 part, 4 smallest size, 8 the same for groups, 0x10 the filter's test).
 
-A part (0x20): +0 mesh, +8 node, +0xc material slot, +0x10 group (negative: none), +0x18 added to its depth.
+A part (0x20): +0 mesh, +8 node, +0xc material slot, +0x10 group (negative: none), +0x18 added to its depth, +0x1c the FNV-1a of its bucket's name.
 
 ## Steps
 
