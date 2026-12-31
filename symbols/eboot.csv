@@ -565,3 +565,7 @@ address,kind,name,note
 0x00742dff0,function,gfx_pass_end,"puts the graphics state of a context (rdi) back after a stage's draws: everything dirty, back faces culled, depth and stencil on, depth written and compared less or equal, no blending; docs/notes/draw-requests.md"
 0x00ee29bb8,data,g_app_config,"the program's AppConfig, made on first use (constructor 0x294b20); +0x584 is 0 when made"
 0x00ee29bb0,data,g_app_config_made,"guard byte of g_app_config"
+0x00740bca0,function,texture_streamer_thread,"loop of `GfxTextureStreamerThread`: fetches and refines the textures that were drawn"
+0x007376590,function,texture_pool_usage,"(texture loader, used, size): bytes used of the texture pool and its size, 4608 MB"
+0x004c493b0,function,pause_menu_input,"takes the pause menu's buttons and the gauges of the entries that are held"
+0x004c4a950,function,pause_menu_answer,"carries out the pause menu's entry, through g_play_session +0x3d8"

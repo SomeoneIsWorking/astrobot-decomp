@@ -46,6 +46,12 @@ An app context has the level it runs at +0xf40 and the one asked for at +0xf68; 
 The pause menu is a level of its own in the context at +0x840: `pause_menu`, `pause_menu_hub`, `pause_menu_simple` or
 `pause_menu_cinematics`. Which of 0x14, 0x15 and 0x17 is the secret exit is not settled.
 
+`pause_menu_input` (0x4c493b0) takes the buttons; the entry chosen is at +0x9e8 of the menu (0 resume, 1 and 2 restart and leave,
+3 title). `pause_menu_answer` (0x4c4a950) carries it out through `g_play_session`+0x3d8. An entry with the flag +0x48f has to be
+held, and so has the title's button: the gauge at +0x128 of the entry has +0x970 how full it is, +0x974 held in this frame,
++0x976 full. Its settings `Hold` (0x68ed2c0) give 0.7 s, or 5 s where +0x978 of the gauge is set, and `prein.xml` changes neither.
+In the running game a press of 1.2 s on "Leave planet" did nothing (2026-12-31), so which of the two counts there is open.
+
 `sequence_enter_level` (0x6e771b0) compares the next level with the map's name (state 6) and the final stages' (0xd),
 otherwise copies it to +0x888 and to `g_play_session`+0x10, clears the session's fields and picks the hub (0xc) for level
 type 7 and 8 or the main level (0xa). The map (6, 8, 7) and `-lvl` (7) meet here.
@@ -90,6 +96,20 @@ game on 2026-12-31, 2874 and 593 entries in `spin_drill_natural_cave`). An objec
 
 When the player comes into a level (0x64542c0) and neither +0x110 nor +0x118 is set, he asks for a checkpoint at his start
 marker. So a level's first checkpoint is always its start.
+
+**The states of the way back.** Each has an enter and an update function, set up in 0x644a940.
+
+| state | on entering | goes on when |
+|---|---|---|
+| 0 | | a player's slot +0x308 asks for it: to 1 |
+| 1 | 0x644dd20: context +0xfc8 cleared, the wipe shuts, picture and sound fade | 0x644e150: the wipe is shut and nothing loads (the room's objects have +0x37 set meanwhile) |
+| 2 | 0x644e2c0: slot +0x2e0 of every player | 0x644e630: a time of the respawn settings is over |
+| 3 | 0x644e7f0: tells the marker of a restore from outside | `respawn_restore` |
+| 4 | | 0x644ea30: every `respawn_marker` is ready |
+| 5 | 0x5c30ec0 | a time is over |
+| 6 | 0x644f230: looks up the marker of +0x110, slot +0x2e8 of every player, the wipe opens | 0x644fac0 |
+
+`checkpoint_restore` enters at 3, so whoever calls it while the player plays gets no wipe and leaves the players in.
 
 1. Something asks with `checkpoint_request` (0x644cdc0), 14 callers. One is `pickup_checkpoint` (0x575d410): a found bot or
    piece asks at its own place when its property `EnableRegisterRespawnTransform` is set, otherwise again at the last

@@ -62,8 +62,8 @@ the draw request, and the list build leaves out those whose group's flag is 0 (r
 Every LOD ratio above lands in `[[model+0x40]+0x80]+0x8` as a running maximum, the shared object
 at `[model+0x40]+0x80` being per model resource. `0x740bf7c` reads it and takes a different path
 when it exceeds 0.8. So the ratio bias also lowers that value and can change what that code does.
-Not yet grounded: what 0x740bf7c decides (streaming priority is a guess), and where the maximum is
-reset.
+0x740bf7c is in the thread that streams textures (`docs/notes/texture-streaming.md`), which sets the maximum back to 0 once it
+has read it. Not yet grounded: what it does with a model above 0.8.
 
 ## The bias settings
 
