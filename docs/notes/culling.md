@@ -151,6 +151,13 @@ each with two jobs, `Cubemap`/`Opaque` and `Cubemap`/`Opaque2`, cull size 0.001,
 item sort and finish `0x709d7a0` (view copy `+0x141`, pushed at 0x709ab9f); what it does there is not
 read.
 
+## Volumes
+
+What a scene model is tested against before it is filed (`lod.md`) is a record of 0x80 bytes: six planes with normals outwards, and at +0x60 for each the number of the box corner that lies
+farthest inwards (bit 0 the lower x, bit 1 the lower y, bit 2 the lower z; the table of corners is at 0x87edcc0). `view_volume_outside_test` 0x7369b20 says whether that corner is beyond any plane;
+`view_volume_inside_test` 0x7369c60 whether both it and the opposite one are inside of all but the fourth plane, which it does not ask. A plane's distance counts times the fourth
+number of the box's centre, 1 in a real box.
+
 ## Culling on the GPU
 
 `display_list_execute_with_culling` 0x7094c10 is the other way to draw a list, chosen by a renderer setting. It was never seen running in
