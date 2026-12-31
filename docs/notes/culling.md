@@ -31,6 +31,37 @@ rewritten at 0x733be31. Per frame only their matrices and `+0x100` are rewritten
 no caller. Only the shadow views get a ratio: `dir_shadow_cull_ratio` and `spot_shadow_cull_ratio`
 store `ShadowRatioCullingPixelCount / map size` there.
 
+## Frustum
+
+Read whole (2026-12-31); the port's `view_frustum.cpp` and `model_parts.cpp` give the same bits.
+
+`frustum_planes_from_matrix` 0x4c81e0 (planes, view-projection matrix) writes six planes of four floats, normals inwards and of
+length 1: far, near, left, right, bottom, top (w - z, w + z, w + x, w - x, w + y, w - y of the matrix's columns). `w` is the fourth float
+of each, but the near plane's: that one is taken again from the middle of the view at depth 0, `(0, 0, 0, 1)` times the inverse.
+
+`view_frustum_from_matrix` 0x702bf60 writes the same six planes at +0 and a record of 0x30 bytes for each side from +0x60, in the order near, far,
+left, right, bottom, top: plane, a point on it (+0x10, `-w * normal`), distance (+0x20, `-w`). It writes nothing behind +0x174.
+
+The tests take the sides in the order near, left, right, bottom, top, far. Something is beyond a side when its middle is farther
+outside than it reaches along the normal.
+
+| function | tests | returns |
+|---|---|---|
+| `view_frustum_test` 0x709c280 | a box in the world's axes | 0 outside, 1 when a bit is set in `[rdx]`, else 2; ORs a bit for each side that goes through the box: near 1, far 2, left 4, right 8, bottom 0x10, top 0x20 |
+| `view_frustum_test_turned` 0x70117a0 | a box in its own axes: the matrix from the world, half sizes at +0x40 | 3 or 0 |
+| `model_part_group_test` 0x70112a0 | a group of a model's parts, below | 1 or 0 |
+
+## Parts (`model_part_group_test`, `model_parts_select` 0x7097000)
+
+A group (0x18 bytes) is a radius (+0), half sizes (+4), a byte at +0x10 (its node scales it), a shape (+0x11: 0 box, 1 sphere, others are never
+seen) and a node (+0x12). A sphere grows by the longest of the node's three axes. A group whose largest half size is below the
+smallest asked for is not seen.
+
+`model_parts_select` writes the numbers of the parts with a mesh that are seen. The request's culling byte says which tests run: 2 each part's
+bounds against the frustum, 4 its largest half size against the smallest, 8 any test by place at all, and that only for a copy
+that goes through a side of the view. A part with a set of groups (+0x14, negative: none) is seen when any group of its set is, whatever its size;
+the sets are pairs (first, count) into a list of group numbers.
+
 ## Per instance (`display_list_build_cull_tests` 0x7099675)
 
 For a bucket whose enable byte is set, in order; a failed test goes to the next instance:
@@ -119,3 +150,8 @@ each with two jobs, `Cubemap`/`Opaque` and `Cubemap`/`Opaque2`, cull size 0.001,
 `OcclusionCullingEnable` (`+0x134`, default 0) reaches `display_list_build` only as an argument of the
 item sort and finish `0x709d7a0` (view copy `+0x141`, pushed at 0x709ab9f); what it does there is not
 read.
+
+## Culling on the GPU
+
+`display_list_execute_with_culling` 0x7094c10 is the other way to draw a list, chosen by a renderer setting. It was never seen running in
+the retail build, and the port has no native code for it.
