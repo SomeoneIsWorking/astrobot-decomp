@@ -204,3 +204,18 @@ Of a level under way there is nothing else: no checkpoint, no place, no state of
 fields of a level are written by the map's functions.
 
 `save_bot_rescued` also adds the bot to the list at `g_play_session`+0x3e8, the bots of this visit. That list is in memory only.
+
+### What the map puts right
+
+At every start of the map `map_agree_with_save` (0x6c32900, "SetConsistentToSaveData") brings the levels' records into line with
+each other. It goes by the save and two fields of the session: the level before (`g_play_session`+0x38, written by `start_level`)
+and the mark of a secret exit just found (+0x408, cleared by `sequence_enter_level`). A level's entry in the level table has its galaxy
+at +0x0, its type at +0x4 and the levels leading to it at +0x160.
+
+- `map_lock_secret_level` (0x6c3a120), for each level of the lost galaxy (6): unlocked, but none of the levels leading to it cleared, and
+  the whole record goes back to its defaults (`save_level_reset`, 0x4d36450). Otherwise `IsUnlockSequenceOnMapPlayed` becomes true.
+- When the level before is in none of the galaxies 1 to 9: a boss level loses its silhouette and a hero level is unlocked once a level
+  leading to it is cleared; a secret level of galaxies 1 to 5 whose leading levels are all cleared is locked, so that its unlocking plays.
+
+`secret_exit_found` (0x4d61580) marks the level cleared, unlocks the one behind the exit and sets +0x408, so a save made in play has
+nothing to lock. One edited to unlock such a level alone loses that level's record at the next map.
