@@ -26,3 +26,8 @@ A `ModelInstance` (`DrawRequest` +8) lies inside an object of the level with the
 The instance starts 0x280 to 0x3e0 bytes after its holder, in steps of 0x20. In a capture of Aerial Garden 3,318 of 3,318
 held instances lead to the path of their own model. 273 instances have no holder: the prototypes of the loaded models, and
 some of the level's geometry.
+
+Nothing in a holder tells what its model is a piece of. In the same kind of capture 6,679 holders of models were looked at up to
++0x2c0: no field points to another holder regularly. A tree is a trunk (`veg_tree_*`) and one instance for each crown
+(`veg_tree_*_foliage_*`), at the same place and in different draw lists; what grows on a wall, its panels and its clamps are
+instances of their own too.
