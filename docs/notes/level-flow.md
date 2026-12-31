@@ -65,6 +65,15 @@ title has been passed: +0x948 and `g_play_session`+0x4b1) and puts it in the que
 or without a user. A hidden run of 2026-12-31 with `-lvl underwater_aerial_garden` shows the save written right after
 `StartLevel aerial_garden`.
 
+Four steps of `sequence_update` beside these:
+
+- `sequence_flight_start` (0x6e780e0), from the map (6) and from the pause menu (0xe): loads the level `transition_next`, the
+  ship's flight, into the context at +0x838, waits for it and enters it.
+- `sequence_visit_begin` (0x6e779c0), leaving the title (3) and in 0x13: for `hub_crashsite` and `symbol_challenge_all` it empties the list at
+  `g_play_session`+0x3f0.
+- 0x6e7b650, at the head of most states: a developers' input (code 0xa) shows one context alone, kept at +0xa68.
+- 0x6e7c490, mostly as the pause menu closes (0x12): sets the targets of the two fades at +0x720 and +0x780, below 0 for "leave it".
+
 The title's Continue starts the map whatever `PlayingLevelId` says: every play log with a level under way reads
 `Playing: <level>, Continue: worldmap`; only a save without a level reads `Continue: intro`.
 
@@ -104,12 +113,20 @@ marker. So a level's first checkpoint is always its start.
 | 0 | | a player's slot +0x308 asks for it: to 1 |
 | 1 | 0x644dd20: context +0xfc8 cleared, the wipe shuts, picture and sound fade | 0x644e150: the wipe is shut and nothing loads (the room's objects have +0x37 set meanwhile) |
 | 2 | 0x644e2c0: slot +0x2e0 of every player | 0x644e630: a time of the respawn settings is over |
-| 3 | 0x644e7f0: tells the marker of a restore from outside | `respawn_restore` |
+| 3 | 0x644e7f0: with a marker in +0x110 tells that of +0xc0; asks for the room's reset | `respawn_restore` |
 | 4 | | 0x644ea30: every `respawn_marker` is ready |
 | 5 | 0x5c30ec0 | a time is over |
 | 6 | 0x644f230: looks up the marker of +0x110, slot +0x2e8 of every player, the wipe opens | 0x644fac0 |
 
 `checkpoint_restore` enters at 3, so whoever calls it while the player plays gets no wipe and leaves the players in.
+
+**The room's reset** is the app context's +0xd10: 0 done, 1 asked, 2 running (`m_ResetState` in the asserts, updated in
+0x105bc70). State 3 asks for it. `checkpoint_restore` does nothing while it is not 0, and it did not end while `respawn_restore`
+was held back (seen in the running game on 2026-12-31: 2 for 50 s, with only the sky drawn). So a checkpoint from outside has
+to be in place before state 3. State 3 reads it from where `checkpoint_store_level` puts it, which is what
+`checkpoint_apply_music` and `checkpoint_apply_objects` fill; state 6 takes marker, game mode and place from the manager's
++0x110, +0x114 and +0xd0, and +0x118 keeps other checkpoints out until it is over. With these set while the player plays, state
+1 can be entered as by a death.
 
 1. Something asks with `checkpoint_request` (0x644cdc0), 14 callers. One is `pickup_checkpoint` (0x575d410): a found bot or
    piece asks at its own place when its property `EnableRegisterRespawnTransform` is set, otherwise again at the last

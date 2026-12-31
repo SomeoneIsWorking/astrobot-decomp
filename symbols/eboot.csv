@@ -485,6 +485,8 @@ address,kind,name,note
 0x00115eee0,function,save_level_find,"(out iterator, map, level name): the save's record of a level"
 0x004d3bc90,function,save_world_flag,"(world): a flag of a world in the save; level_finished sets it (0x4d3bb10)"
 0x006e64de0,function,sequence_map_name,"name of the map for the kind of the session (+0x8)"
+0x006e780e0,function,sequence_flight_start,"loads the level transition_next into the context at +0x838, waits and enters it"
+0x006e779c0,function,sequence_visit_begin,"(sequence, level): empties g_play_session+0x3f0 for hub_crashsite and symbol_challenge_all"
 0x006e77bc0,function,sequence_map_released,"whether nothing of the map's context still loads, which is then closed"
 0x006e7c210,function,level_is_final_stage,"(level name): by its type (0xa) and resource name"
 0x006e7c990,function,level_chunk,"(level name): the install chunk of a level (+0x8 of its entry)"
