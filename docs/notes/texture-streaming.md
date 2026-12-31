@@ -1,6 +1,7 @@
 # Texture streaming
 
-How the game decides which textures it holds in full. Read from the disassembly of `eboot.elf`; not measured in a run.
+How the game decides which textures it holds in full. Read from the disassembly of `eboot.elf`; the amounts were read
+from the memory of a running game in `natural_cave`.
 
 `GfxTextureStreamer` is part of the graphics settings, at `g_gfx_settings`+0x323d20. `texture_streamer_thread` (0x740bca0,
 thread `GfxTextureStreamerThread`) does the work. The loader it asks is at `g_gfx_settings`+0x323d10 (vtable 0x8d33ca0); its
@@ -17,7 +18,8 @@ slot +0x28 (`texture_pool_usage`, 0x7376590) gives the bytes used and the size o
 | +0x137 | set by `start_level` for another level than the last; cleared once the pool is more than 0.85 full |
 
 A pass fetches **only the coarse levels** when the mode is not 0 or the pool is more than 0.9 full; otherwise it also
-refines what was drawn. What was drawn, and at which level, comes from the table at `g_gfx_settings`+0x323e70.
+refines what was drawn. What was drawn, and at which mip level (0 the finest, up to 8), comes from the table at
+`g_gfx_settings`+0x323e70 (`texture_use_get`).
 
 - The debug switch `Suspend Texture Streaming` is `g_gfx_settings`+0x308ad1; the thread sleeps while it is set.
 - The jobs that load a level's parts (0x66dafc0) pause the thread and let it go on when they are done. The context's update
@@ -36,10 +38,11 @@ wakes it once a frame unless it is paused. A counter of its own decides +0x134, 
 | only the coarse levels, and something is made coarse | 10 |
 | a texture of the list at +0x60 was asked for, loaded or not | 5 |
 
-- **Wanted** is a coarse texture that is drawn now, nearest first. The pass asks for them one by one until one cannot be
+- **Wanted** is a coarse texture that is drawn now, the finest level first. The pass asks for them one by one until one cannot be
   loaded or more than 0.85 (0x834af00) is used; so one missing file holds up all behind it.
 - **Made coarse** are fine textures that were not drawn for 61 frames, above 0.85, at most 32 a pass. In a pass for only the
-  coarse levels it is every fine texture with a distance above 0, drawn or not, as many as there are. The pass after one with
+  coarse levels it is every fine texture last drawn at a level above 0, as many as there are; one that was never drawn is left
+  alone. The pass after one with
   a failed load is of that kind, so a missing file makes the others coarse again and again.
 - A failed load of a wanted texture is asked for again in every pass, so +0x134 stays clear for as long as it is drawn.
 - While the thread is paused or suspended +0x134 is set. `texture_streamer_resume` clears it, but only after a pause; during a
@@ -47,3 +50,14 @@ wakes it once a frame unless it is paused. A counter of its own decides +0x134, 
 - `texture_request` (0x7375d90) and `texture_make_coarse` (0x7375f90) are slots +0x10 and +0x18 of the loader. Byte +0xc of a
   texture's data tells coarse from fine. What they load goes into the vector at +0x10 and is put in place by `texture_put` at the end
   of the pass. When the coarse levels cannot be loaded, an empty texture takes their place.
+
+## What a pass costs
+
+- The coarse version of a texture takes 128 KB, about its levels from 256x256 down. The fine one of 2048x2048 takes 5.7 MB in
+  BC7, 4096x4096 22.5 MB. A texture drawn at a level the coarse version holds looks the same with both; the game fetches the
+  fine one all the same.
+- A pass that refines has no limit, and nothing it fetched is put in place before its end. So a pass that begins in one scene
+  holds up the next: one that began at the start of `natural_cave` fetched 587 textures, about 2.1 GB, in 17 seconds, 533 of
+  them last drawn at level 3 or above; a player taken to a checkpoint meanwhile sees coarse textures until it ends.
+- That start fills the pool above 0.9, and from there on the scene at the checkpoint is not refined further.
+- Mode 1 set each frame until the player is where he plays keeps such a pass from beginning.
