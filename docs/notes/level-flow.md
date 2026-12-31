@@ -76,6 +76,16 @@ The title's Continue starts the map whatever `PlayingLevelId` says: every play l
 | +0x118 | a restore is running; requests are declined |
 | +0x119 | a checkpoint is asked for |
 
+**The empty room.** While a level loads, `app_context_enter` (0x671e490) already puts its document (+0x8 of the room's
+objects) in place and the room is started: `Level has started:` is logged without a name, and a checkpoint is taken at
+(0, 0, 0). Seen in the running game on 2026-12-31, 4 s before `Level has started: spin_drill_natural_cave`. The name of the
+document (+0x50) is empty until the level is in; that tells the two apart. +0xfcc of the context does not: it is set for
+one frame only (0x671d82b). Document +0x2ee and room +0x510 say that something still loads (0x671a920, 0xd4f620).
+
+**Markers.** A checkpoint is an object `respawn_marker`. The level's `.lvx` files under `data/prein/levels/<resource name>/`
+are XML and name each with its `Uuid`, `Trigger` and `Locator`; the id of an object at run time is the FNV-1a of that
+`Uuid` in capitals. The room finds an object by its id in a `std::map` at +0x448; an object has its own handle at +0x110.
+
 When the player comes into a level (0x64542c0) and neither +0x110 nor +0x118 is set, he asks for a checkpoint at his start
 marker. So a level's first checkpoint is always its start.
 

@@ -544,3 +544,5 @@ address,kind,name,note
 0x000000640,function,mutex_lock,"(held, mutex): `held` is the caller's, for mutex_unlock"
 0x0000008c0,function,mutex_unlock,"(held, mutex)"
 0x0060394e0,function,game_mode_active,"(handle to fill, room's objects): the object of class GameMode with +0x608 set"
+0x00671e490,function,app_context_enter,"(app context, level document): puts the document into the room before it is loaded and marks the context for one frame (+0xfcc)"
+0x00671a920,function,app_context_loaded,"(app context): whether neither the document (+0x2ee) nor the room (+0x510) still loads"
