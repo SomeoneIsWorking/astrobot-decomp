@@ -84,7 +84,9 @@ one frame only (0x671d82b). Document +0x2ee and room +0x510 say that something s
 
 **Markers.** A checkpoint is an object `respawn_marker`. The level's `.lvx` files under `data/prein/levels/<resource name>/`
 are XML and name each with its `Uuid`, `Trigger` and `Locator`; the id of an object at run time is the FNV-1a of that
-`Uuid` in capitals. The room finds an object by its id in a `std::map` at +0x448; an object has its own handle at +0x110.
+`Uuid` in capitals. The room's objects hold two
+maps by that id: +0x1f0 gives the handle of the living object, +0x448 what the level's file says of it (seen in the running
+game on 2026-12-31, 2874 and 593 entries in `spin_drill_natural_cave`). An object has its own handle at +0x110.
 
 When the player comes into a level (0x64542c0) and neither +0x110 nor +0x118 is set, he asks for a checkpoint at his start
 marker. So a level's first checkpoint is always its start.
