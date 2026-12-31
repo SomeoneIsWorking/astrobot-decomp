@@ -116,7 +116,7 @@ marker. So a level's first checkpoint is always its start.
 | 3 | 0x644e7f0: with a marker in +0x110 tells that of +0xc0; asks for the room's reset | `respawn_restore` |
 | 4 | | 0x644ea30: every `respawn_marker` is ready |
 | 5 | 0x5c30ec0 | a time is over |
-| 6 | 0x644f230: looks up the marker of +0x110, slot +0x2e8 of every player, the wipe opens | 0x644fac0 |
+| 6 | `respawn_arrival_enter` (0x644f230): marker and place, by the id at +0x110 if there is one; slot +0x2e8 of every player that is out; the game mode of +0x114; then the wipe opens and picture (context +0x334) and sound (+0x4c0) come back | `respawn_arrival_update` (0x644fac0): once the wipe is done, +0x118 is cleared and state 0 follows |
 
 `checkpoint_restore` enters at 3, so whoever calls it while the player plays gets no wipe and leaves the players in.
 

@@ -24,3 +24,26 @@ refines what was drawn. What was drawn, and at which level, comes from the table
   (0x671d520) lets it go on in the frame in which a level has come in (+0xfcc).
 - The title and the flight to a level set the mode to 1. `sequence_preload_wait`, which `start_level` always runs, sets it
   back to 0, so a mode does not outlive the start of a level.
+
+## When nothing is left to do
+
+The thread sleeps between two passes only when the last one asked for nothing; otherwise the next follows at once. `app_frame`
+wakes it once a frame unless it is paused. A counter of its own decides +0x134, which is set while the counter is 0. Each pass counts it down by one, or sets it:
+
+| pass | counter |
+|---|---|
+| fine levels are wanted and less than 0.8 of the pool (0x834ae20) is used | 10 |
+| only the coarse levels, and something is made coarse | 10 |
+| a texture of the list at +0x60 was asked for, loaded or not | 5 |
+
+- **Wanted** is a coarse texture that is drawn now, nearest first. The pass asks for them one by one until one cannot be
+  loaded or more than 0.85 (0x834af00) is used; so one missing file holds up all behind it.
+- **Made coarse** are fine textures that were not drawn for 61 frames, above 0.85, at most 32 a pass. In a pass for only the
+  coarse levels it is every fine texture with a distance above 0, drawn or not, as many as there are. The pass after one with
+  a failed load is of that kind, so a missing file makes the others coarse again and again.
+- A failed load of a wanted texture is asked for again in every pass, so +0x134 stays clear for as long as it is drawn.
+- While the thread is paused or suspended +0x134 is set. `texture_streamer_resume` clears it, but only after a pause; during a
+  pass the old value stands.
+- `texture_request` (0x7375d90) and `texture_make_coarse` (0x7375f90) are slots +0x10 and +0x18 of the loader. Byte +0xc of a
+  texture's data tells coarse from fine. What they load goes into the vector at +0x10 and is put in place by `texture_put` at the end
+  of the pass. When the coarse levels cannot be loaded, an empty texture takes their place.
