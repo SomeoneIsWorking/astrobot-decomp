@@ -74,11 +74,22 @@ named `DirShadow` / `Shadowmap` (0x734ce98), with a 0x190-byte record per cascad
 `DirShadowCascadeCap` is the number of sun shadow caster passes per frame: a lower cap drops the
 farthest cascades and every draw in them. The game's own property allows 1..3.
 
-`dir_shadow_cascades_fit` (0x70b7c30, called by the setup with the state, the camera and the sun's direction)
-fits the cascades. The splits come from 0x4d0010, a blend of even and logarithmic steps by `+0x37dc`. With `+0x37ec`
-clear each cascade is a sphere around its part of the camera's view: 0x4d03e0 makes the light's view and projection
-from the centre and radius, and the projection's translation is rounded to whole texels of the map. With `+0x37ec` set
-another fit runs, without spheres and with reversed depth. The word is the level's `DirShadowType`. What it leaves, all matrices for row vectors:
+`dir_shadow_cascades_fit` (0x70b7c30, called by the setup with the state, the camera, the sun's direction, a light record and two flag words) fits the cascades.
+The code is read whole. In order:
+
+1. `shadow_splits` 0x4d0010 divides the camera's range: slice i of n begins at a blend of the even step `near + (far - near) i / n` and the logarithmic one
+   `near (far / near)^(i / n)`, by `+0x37dc` (0 even, 1 logarithmic). It ends where the next begins, the last at the camera's far plane.
+2. With `+0x37ec` (the level's `DirShadowType`) clear, a slice gets a sphere: its centre is on the camera's axis, where a corner in front is as far away as one behind, at most the slice's
+   far distance past its start; its radius reaches the farthest of the eight corners, rounded up to an even number and times the light record's `+0x3c`. The corners are taken from the
+   inverse of the camera's view and projection at the slice's depths; those are applied twice, as a depth in clip space and then as a part of the way between the two corners.
+   `shadow_sphere_view` 0x4d03e0 looks at the centre along the sun's rays from 5.25 radii away, without perspective; its depth covers 1.25 times that distance.
+   The y axis is up, or -z for a sun steeper than 0.99. The projection is then moved so that the world's origin falls on a corner of a texel: the map's texels stay in place while the camera moves.
+3. With it set, the map is warped (light space perspective): the axes are the sun's direction, the way across it and the camera's view, and the third; the bounds are those of the slice's
+   corners and of the same corners moved towards the sun by `+0x37e0`. A perspective across the rays begins at (zn + sqrt(zn zf)) / sine, the sine between the sun and the view, at least 0.0001,
+   so that what is near gets more of the map. Its y axis becomes the map's depth, 0 on the sun's side. No sphere is written then.
+4. The records below are filled. The bias goes along the depth of the view: its z, or its y with a warped map.
+
+What it leaves, all matrices for row vectors:
 
 | where | what |
 |---|---|
@@ -89,6 +100,7 @@ another fit runs, without spheres and with reversed depth. The word is the level
 | `[+0x98]` + 0x40 i | world to map coordinates (0 to 1, y down), transposed, without the bias |
 | `[+0xb8]` + 0x40 i | its inverse, transposed |
 | `+0x3820` + 0x10 i | sphere: centre and squared radius |
+| `+0x3854` | distance of the camera's far corners |
 | `+0x3cb0` + 0x190 i | caster view record: projection, view `+0x40`, light position `+0x100`, cull ratio `+0x114`, six planes `+0x130` |
 
 `shadow_cascade_jobs` hands cascade i the sphere of cascade i - 1 (radius times 1 - `[renderer+0x22e74]` with the 3072 map), and zeros to the first;

@@ -583,3 +583,6 @@ address,kind,name,note
 0x008d33778,data,vtable_loop_join,"TBB flag task: the continuation of the renderer's parallel loops"
 0x008d33868,data,vtable_model_lod_job_a,"the loop task whose execute is model_lod_job_a"
 0x008d33898,data,vtable_model_lod_job_b,"the loop task whose execute is model_lod_job_b"
+0x0074bcb00,code,import_powf,"import stub of powf"
+0x004d0010,function,shadow_splits,"(begins, ends, count; near, far, ratio in xmm0..2): where the sun's shadow maps begin and end, a blend of even and logarithmic steps"
+0x004d03e0,function,shadow_sphere_view,"(eye, projection, view; direction, centre, low, high, 5.25 in xmm0..4): the light's view of a sphere, without perspective"
