@@ -1,0 +1,140 @@
+# Title, map, levels, checkpoints and the save
+
+How the game gets from the boot to a level, back to a checkpoint after a death, and what reaches the save. Read from the
+disassembly of `eboot.elf` (addresses are its virtual addresses); what was also seen in a run says so.
+
+## The sequence
+
+`ProductNextSequence` (vtable 0x8d16ac8, 0xa70 bytes) is one object with a coroutine of its own. Slot +0xe0 is the
+coroutine's body, `boot_parse_args` (0x6e65f20); slot +0xe8 (0x6e65720) gives the frame back and returns false when the wait
+should end. The body sets the first state, reads the boot arguments and then calls `sequence_update` (0x6e67260) once a
+frame for ever. Inside a state the update waits by calling slot +0xe8 in a loop, so one call can last many frames.
+
+| field | what |
+|---|---|
+| +0x820 .. +0x840 | five app contexts: the one played, +0x828 the map's, +0x830 and +0x838 preloaded levels, +0x840 the pause menu's |
+| +0x878 | state |
+| +0x87c | state to go to next, for the states that take it from outside |
+| +0x888 | level being entered |
+| +0x8a8 | level chosen next (string at +0x8b0, length +0x8c0) |
+
+An app context has the level it runs at +0xf40 and the one asked for at +0xf68; +0x530 is its loading state (4 and 5: loaded).
+
+| state | what | goes to |
+|---|---|---|
+| 2 | logos | 3 |
+| 3 | title; logs `Playing: %s, Continue: %s` | 4 or the state chosen |
+| 4 | leaving the title | 5 |
+| 5 | first load after the title | 0x11 or a level |
+| 6 | world map | 8, 0xd, 0x11, 6 |
+| 7, 9 | `sequence_enter_level` | 6, 0xa, 0xc, 0xd |
+| 8 | flight from the map to a level | 7 |
+| 0xa | main level | 0xb, 0xd, 0xf, 0x11, 0x15, 0x16, 0x17 |
+| 0xb | main level to hub (`UpdateMainToHub`) | 0xc |
+| 0xc | hub | 0xd, 0x11 |
+| 0xd | final stage | the state chosen |
+| 0xe | another level out of the pause menu | 8 |
+| 0xf | main level to main level (`UpdateMainToMain`) | 6, 0xa |
+| 0x11 | everything is reset (`sequence_reset`) | 0x10 |
+| 0x10 | after the reset | the state chosen |
+| 0x13 | answer of the pause menu | 3, 6, 7, 0xe |
+| 0x14, 0x15, 0x17 | ways back into a main level; one of them is `UpdateSecretExit` | 0xa |
+| 0x16 | | 0xa, 0xd |
+| 0x18 | | 3 |
+
+States 0x12, 0x16 and 0x18, and which of 0x14, 0x15 and 0x17 is the secret exit, are not settled.
+
+`sequence_enter_level` (0x6e771b0) compares the next level with the map's name (state 6) and the final stages' (0xd),
+otherwise copies it to +0x888 and to `g_play_session`+0x10, clears the session's fields and picks the hub (0xc) for level
+type 7 and 8 or the main level (0xa). The map (6, 8, 7) and `-lvl` (7) meet here.
+
+`start_level` (0x6e79450) starts it: it writes `PlayingLevelId` to the save and asks for a save, except for level type 0xa
+or without a user. A hidden run of 2026-12-31 with `-lvl underwater_aerial_garden` shows the save written right after
+`StartLevel aerial_garden`.
+
+The title's Continue starts the map whatever `PlayingLevelId` says: every play log with a level under way reads
+`Playing: <level>, Continue: worldmap`; only a save without a level reads `Continue: intro`.
+
+## Checkpoints
+
+`RespawnManager` is `g_main`+0xf8.
+
+| field | what |
+|---|---|
+| +0xc0 | handle of the last checkpoint's marker, empty for one without a marker (logged as `(runtime)`) |
+| +0xd0 | its place, 4x4 |
+| +0x110 | id of the marker |
+| +0x118 | a restore is running; requests are declined |
+| +0x119 | a checkpoint is asked for |
+
+1. Something asks with `checkpoint_request` (0x644cdc0), 14 callers. One is `pickup_checkpoint` (0x575d410): a found bot or
+   piece asks at its own place when its property `EnableRegisterRespawnTransform` is set, otherwise again at the last
+   checkpoint when `EnableReactivationOfLastCheckPoint` is set (the default).
+2. `respawn_update` (0x644bd60) sees the request and calls `checkpoint_activate` (0x644bed0), which logs
+   `ActivateCheckPoint: name (place) (level)` and
+   - keeps the level's state in memory with `checkpoint_store_level` (0x66d9560): the music requests, the sound engine's numbers
+     and switches, which objects are gone, and each object's own state (object vtable +0x1e8);
+   - keeps the player's progress (0x5fc1bf0);
+   - banks the coins picked up since the last one and saves (`save_add_coins`, 0x4d34a90).
+3. After a death `respawn_restore` (0x644c8f0) runs in state 3 of the manager: it waits until the room can be reset, puts the
+   player's progress back, then the level (0x66d96d0), drops the coins not banked, and goes to state 4. Every object restores
+   itself (object vtable +0x238). In a play log this is `SubLevelLocator ..., restore to 6 (current: 7)`.
+
+Of the 2168 object vtables, 521 have a store of their own (197 functions) and 462 a restore (235 functions).
+
+## A checkpoint on file
+
+The retail executable still has the developers' way to write a checkpoint to a text file and to start from it. Nothing in the
+retail game reaches it: its callers are debug keys, commands, a developer's web page and a share function.
+
+`checkpoint_write_file` (0x11da960, object and path) stores the level as a checkpoint does and writes
+
+```
+Level <level> <checkpoint> <marker id> <x> <y> <z> <facing x> <facing z>
+<kind> <uuid> <type> <name>
+```
+
+with tabs between the fields; ids are eight hex digits. The kinds of a record:
+
+| kind | what | gathered by | put back |
+|---|---|---|---|
+| `B`, `V` | a music request (JSON), a music variable | 0x17a53e0 | yes |
+| `N`, `S` | a number and a switch of the sound engine | 0x1017560 | no |
+| `D` | an object that is gone | 0xd4db70 | yes |
+| `R` | an object that was made while playing or is marked for the reset | 0xd4db70 | yes |
+| `L` | a flagged part of the `R` object before it | 0xd4db70 | yes |
+| `M` | a sub-level | 0x11da960 | no, the reader only looks at it |
+| `A`, `v` | an object with its values; also `V` with an id. Only read, never written | | yes |
+
+`checkpoint_read_file` (0x11dd240) reads it. When another level runs it starts the right one (0x671e2c0) and puts the
+checkpoint back by a callback once it is loaded.
+
+`checkpoint_restore` (0x11dde20, the parsed arguments) puts it back into the level that runs. It returns 0 and does nothing
+while the context is loading (+0xfcc, +0xd10) or the room is not started (+0x31). Otherwise it puts back the music and the
+object records, writes marker id and place into the respawn manager, sets +0x118 and takes the manager to state 3: from
+there it is the way back after a death.
+
+The arguments: records of 0x38 bytes in a vector at +0x0, the facing at +0x20, marker id +0x28, sub-level +0x2c, place +0x30.
+
+**What the file does not hold:** the objects' own states of step 2 above, and the player's progress. After a fresh start an
+object restores what it had when the level loaded.
+
+## The save
+
+One block of 2 MB through `sceSaveDataSetupMemory2`, `Get` and `Set` (0x10a3ff0, 0x10a44c0, 0x10a4730). It holds XML text:
+`User1` to `User3`, each with `Common`, `Progress`, `Customization`, `Hub`, `Level`, `World`, `ShipPiece`, `Symbol`, `Bot`,
+`Blueprint` and more, and one `Common` with the settings. Checked in five saves.
+
+| when | what is written |
+|---|---|
+| a level starts | `PlayingLevelId` |
+| the map picks a level (states 6 and 8) | `LastEnteredLevelId` |
+| a bot is rescued (`save_bot_rescued`, 0x17f7640) | its `IsRescued`, at once |
+| a piece is found (0x604f790, five kinds) | its `IsGot`, at once |
+| a checkpoint | `NumCoin` |
+| a level is finished (0x4d27d00) | `IsCleared` and what it unlocks |
+
+Of a level under way there is nothing else: no checkpoint, no place, no state of the level. `IsEverEntered` and the other
+fields of a level are written by the map's functions.
+
+`save_bot_rescued` also adds the bot to the list at `g_play_session`+0x3e8, the bots of this visit. That list is in memory only.

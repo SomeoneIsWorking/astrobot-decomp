@@ -12,14 +12,17 @@ against each option in turn and sets the boot state, logged as
 
 | option | effect | state |
 |---|---|---|
-| `-lvl <name>` | the next argument names the level to start; looked up in a table first (0x6e79af0, its string at entry +0x18), otherwise used as given; stored at `this+0x8a8` and at `(*0xf27bb50)+0x38` | 7 |
+| `-lvl <name>` | the next argument names the level to start; looked up in a table first (0x6e75af0, its string at entry +0x18), otherwise used as given; stored at `this+0x8a8` and at `g_play_session+0x38` | 7 |
 | `-finalStage` | starts `final_stage` | 0xd |
 | `-title` | the title screen | 3 |
-| `-skipIntro` | | 6 |
-| `-worldmap`, `-showLogo` | checked in the same chain; effect not yet read | |
+| `-worldmap`, `-skipIntro` | the world map | 6 |
+| `-showLogo` | the logos | 2 |
+| `-intent <name>` | what the console passes when it starts an activity (0x6e75cb0): finds the level through the save and the level table | 7 |
+
+The states are those of [level-flow.md](level-flow.md), which also says what follows. Without an option it is 2 or 3.
 
 Other options in the executable's strings: `-room`, `-test`, `-automation`, `-debugSettings`,
-`-debugHostRead`, `-forceBaseMode`, `-noResident`, `-viewer`, `-intent`.
+`-debugHostRead`, `-forceBaseMode`, `-noResident`, `-viewer`.
 
 Checked in the running game (AstroHybrid Linux, 2026-12-05): `-lvl underwater_aerial_garden`
 appended to the retail line boots straight into Aerial Garden (`StartLevel aerial_garden` at 0:23

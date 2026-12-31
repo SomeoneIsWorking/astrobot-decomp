@@ -73,3 +73,9 @@
 - deps: AB-00
 - evidence: the 32 categories with their names and what the shipped banks put in each, how a category's gain is made up, who sets which slot, the types of the output ports and what each grain hands to them (docs/notes/sound.md).
 - gap: no category of speech was found; the duckers' requests; the scripts' opcodes beside 0xd5 and 0xd6.
+
+## AB-13: Title, map, levels and checkpoints
+- status: partial
+- deps: AB-01
+- evidence: the sequence's coroutine, its state table with the ways between the states, the respawn manager from the request to the restore, the unused checkpoint file with its record kinds, and which event writes what to the save (docs/notes/level-flow.md); the save after a `-lvl` start seen in a run, its fields in five saves.
+- gap: states 0x12, 0x16 and 0x18; a checkpoint restored after a fresh start seen in the running game, with the objects whose own state the file leaves out.
