@@ -22,6 +22,9 @@ every page at once and starts at the first; only their places keep the pages apa
 scroller moves it: opening parks the page it was left on (x 1000) and puts the first at 0, a turn of the page parks the one it
 leaves. So the first page is the only one the level may place at 0; the game's others are 40 apart.
 
+A row that is not usable is passed over when its list is shown and hidden, and by the cursor. Two rows may lie at one place, one of
+them usable.
+
 A page's banner is a box and a text below the list. Nothing shows them but the rows that name them in `Header`; the first row
 of each page does.
 
@@ -45,6 +48,8 @@ y0 y1 x0 x1 y2 x2 y3 x3 y4 x4 y5 x5 of its 4x4 texel element.
 | `ui_page_lists_resolve` | 0x2309850 | the slot's list link to a handle; runs before the bind |
 | `ui_toggle_list_fill`, `ui_plain_list_fill` | 0x2313670, 0x23215e0 | a list's rows from its `Items`, once (+0x718) |
 | `ui_toggle_list_find_row`, `ui_plain_list_find_row` | 0x2314d00, 0x2322c50 | (handle *out, list, string *id); out is null without the row |
+| `ui_toggle_list_enable_row`, `ui_plain_list_enable_row` | 0x2315100, 0x2322dd0 | (list, string *id, show, cursor, at once): the row becomes usable, is shown and the cursor may be on it; the game does it with its HDR row |
+| `ui_toggle_list_disable_row`, `ui_plain_list_disable_row` | 0x2315f50, 0x2324020 | the same the other way: hidden, the cursor on the next usable row |
 | `ui_toggle_row_select`, `ui_plain_row_select` | 0x2318be0, 0x2327290 | (row, string *selection id): current index and highlight, no callback |
 | `ui_toggle_row_previous`, `ui_toggle_row_next` | 0x2316a50, 0x2316d00 | steps with wrap, animates, calls the row's callback with a copy of the selection's id |
 | `ui_plain_row_previous`, `ui_plain_row_next` | 0x23250a0, 0x23252e0 | the same for plain rows |
@@ -60,7 +65,7 @@ y0 y1 x0 x1 y2 x2 y3 x3 y4 x4 y5 x5 of its 4x4 texel element.
 | object | fields |
 |---|---|
 | page slot | +0x110 toggle list handle, +0x118 plain list handle, +0x23f `IsHdr` |
-| list | +0x700, +0x708 row handles, +0x718 filled, +0x71c current row, +0x808, +0x810 `Items` |
+| list | +0x658 state (0 hidden, 1 appearing, 3 shown, 4 disappearing), +0x700, +0x708 row handles, +0x718 filled, +0x71c current row, +0x808, +0x810 `Items`; vtable +0x298 shown?, +0x2a0 hidden? |
 | row, both kinds | +0x640 selected, +0x641 usable, +0x644 current selection, +0x678, +0x680 selections, +0x690 callback (`std::function`), +0x700 id, +0x788 `Header` |
 | selection | +0x158 id, +0x1d8, +0x1e0 highlight links |
 | scroller | +0x788, +0x790 pages, +0x7a0 page, +0x7ac HDR; a turn: +0x6f8 page coming in, +0x730 page going out, +0x7a4 its time, +0x658 state (1 next, 2 previous, 3 over) |
