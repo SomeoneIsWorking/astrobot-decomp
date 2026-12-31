@@ -106,6 +106,20 @@ frame and in every frame: the prepass and shadow requests' models are a subset o
 ones. Instance bounds centres are bit-identical across the passes of one frame; 41 of 1,985 moved
 between frames by up to 5 mm (swaying or hanging grass).
 
+## The JsA_Grass material (2026-12-31)
+
+Read statically from `jsa_grass_bind` and `jsa_grass_prepare`; the values from the constant blocks of a captured Aerial Garden frame.
+
+- Every script material class has a vtable of its own. With `pass` >= 0 its bind takes the program from the class's table by pass, with
+  `pass` < 0 the program number at material `+0x5a`. So two materials run the same program when vtable, pass (`+0x98`) and `+0x5a` agree.
+- `jsa_grass_prepare` copies the material's numbers (`+0x9c` to `+0x180`, some through a pointer at `+0x1c8` to `+0x240` when they
+  are animated) into a vertex block of 0x78 bytes and a pixel block of 0x70. Both are bound as buffers of their own.
+- Texture numbers are 14 halfwords at `+0x184`. One below the count at `+0x50` is an entry (0x50 bytes) of the material's own table at `+0x40`:
+  the texture is `**(entry + 0x18)`, or `*(entry + 0x10)` when that is null. `0xf0xx` names a global one. Fixed state is at `+0x1a0` to `+0x1c4`.
+- Vertex block `+0x68` and `+0x6c` (material `+0x16c`, `+0x170`, or through `+0x238`) are added to the second texture coordinate, where the pixel
+  shader finds the clump's shade. In the frame, the up to 41 copies of a grass mesh differ in the vertex block in these two numbers only; their pixel blocks
+  come in at most two versions.
+
 ## Grass and tree canopies
 
 Run-time capture above, G-buffer grass list: 4,250 items over the captured frames, by material
