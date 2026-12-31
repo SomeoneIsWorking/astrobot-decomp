@@ -35,14 +35,16 @@ An app context has the level it runs at +0xf40 and the one asked for at +0xf68; 
 | 0xd | final stage | the state chosen |
 | 0xe | another level out of the pause menu | 8 |
 | 0xf | main level to main level (`UpdateMainToMain`) | 6, 0xa |
-| 0x11 | everything is reset (`sequence_reset`) | 0x10 |
-| 0x10 | after the reset | the state chosen |
-| 0x13 | answer of the pause menu | 3, 6, 7, 0xe |
+| 0x11 | opens the pause menu over the state it came from, which it keeps in +0x87c (5, 6, 0xa or 0xc) | 0x10 |
+| 0x10 | pause menu open | 0x12, 0x13 |
+| 0x12 | the pause menu closes | the state in +0x87c |
+| 0x13 | carries out the pause menu's answer (`g_play_session`+0x3d8) | 3, 6, 7, 0xe |
 | 0x14, 0x15, 0x17 | ways back into a main level; one of them is `UpdateSecretExit` | 0xa |
-| 0x16 | | 0xa, 0xd |
-| 0x18 | | 3 |
+| 0x16 | the `collectible_viewer` level, from the main level when `g_play_session`+0x171 is set | 0xa, 0xd |
+| 0x18 | never entered | 3 |
 
-States 0x12, 0x16 and 0x18, and which of 0x14, 0x15 and 0x17 is the secret exit, are not settled.
+The pause menu is a level of its own in the context at +0x840: `pause_menu`, `pause_menu_hub`, `pause_menu_simple` or
+`pause_menu_cinematics`. Which of 0x14, 0x15 and 0x17 is the secret exit is not settled.
 
 `sequence_enter_level` (0x6e771b0) compares the next level with the map's name (state 6) and the final stages' (0xd),
 otherwise copies it to +0x888 and to `g_play_session`+0x10, clears the session's fields and picks the hub (0xc) for level
@@ -66,11 +68,16 @@ The title's Continue starts the map whatever `PlayingLevelId` says: every play l
 
 | field | what |
 |---|---|
+| +0x18 | state: 0 while the player plays, 1 to 6 on the way back after a death; `respawn_set_state` |
 | +0xc0 | handle of the last checkpoint's marker, empty for one without a marker (logged as `(runtime)`) |
 | +0xd0 | its place, 4x4 |
-| +0x110 | id of the marker |
+| +0x110 | id of the marker to come back to, only for a restore from outside; 0 again once it was looked up |
+| +0x114 | the same for the active `GameMode` |
 | +0x118 | a restore is running; requests are declined |
 | +0x119 | a checkpoint is asked for |
+
+When the player comes into a level (0x64542c0) and neither +0x110 nor +0x118 is set, he asks for a checkpoint at his start
+marker. So a level's first checkpoint is always its start.
 
 1. Something asks with `checkpoint_request` (0x644cdc0), 14 callers. One is `pickup_checkpoint` (0x575d410): a found bot or
    piece asks at its own place when its property `EnableRegisterRespawnTransform` is set, otherwise again at the last
@@ -80,7 +87,7 @@ The title's Continue starts the map whatever `PlayingLevelId` says: every play l
    - keeps the level's state in memory with `checkpoint_store_level` (0x66d9560): the music requests, the sound engine's numbers
      and switches, which objects are gone, and each object's own state (object vtable +0x1e8);
    - keeps the player's progress (0x5fc1bf0);
-   - banks the coins picked up since the last one and saves (`save_add_coins`, 0x4d34a90).
+   - banks the coins picked up since the last one and saves (`save_set_coins`, 0x4d34a90).
 3. After a death `respawn_restore` (0x644c8f0) runs in state 3 of the manager: it waits until the room can be reset, puts the
    player's progress back, then the level (0x66d96d0), drops the coins not banked, and goes to state 4. Every object restores
    itself (object vtable +0x238). In a play log this is `SubLevelLocator ..., restore to 6 (current: 7)`.
@@ -108,7 +115,7 @@ with tabs between the fields; ids are eight hex digits. The kinds of a record:
 | `D` | an object that is gone | 0xd4db70 | yes |
 | `R` | an object that was made while playing or is marked for the reset | 0xd4db70 | yes |
 | `L` | a flagged part of the `R` object before it | 0xd4db70 | yes |
-| `M` | a sub-level | 0x11da960 | no, the reader only looks at it |
+| `M` | the active `GameMode` (class 0x5792e860, +0x608 set) | 0x11da960 | as +0x2c of the arguments |
 | `A`, `v` | an object with its values; also `V` with an id. Only read, never written | | yes |
 
 `checkpoint_read_file` (0x11dd240) reads it. When another level runs it starts the right one (0x671e2c0) and puts the
@@ -119,7 +126,8 @@ while the context is loading (+0xfcc, +0xd10) or the room is not started (+0x31)
 object records, writes marker id and place into the respawn manager, sets +0x118 and takes the manager to state 3: from
 there it is the way back after a death.
 
-The arguments: records of 0x38 bytes in a vector at +0x0, the facing at +0x20, marker id +0x28, sub-level +0x2c, place +0x30.
+The arguments: records of 0x38 bytes in a vector at +0x0, the facing at +0x20, marker id +0x28, the `GameMode` +0x2c, place +0x30.
+The facing is (-x, z) of the third row of the place; the game builds the place from it and keeps the direction on the ground only.
 
 **What the file does not hold:** the objects' own states of step 2 above, and the player's progress. After a fresh start an
 object restores what it had when the level loaded.
@@ -138,6 +146,10 @@ One block of 2 MB through `sceSaveDataSetupMemory2`, `Get` and `Set` (0x10a3ff0,
 | a piece is found (0x604f790, five kinds) | its `IsGot`, at once |
 | a checkpoint | `NumCoin` |
 | a level is finished (0x4d27d00) | `IsCleared` and what it unlocks |
+
+`save_request` (0x4d34370) writes at once: `save_section_request` turns each of the user's two sections into text and hands it
+to the save memory's own `save_memory_set`, which returns when `sceSaveDataSetSaveDataMemory2` has. There is no queue. A
+checkpoint asks for a save only when coins were picked up since the last one.
 
 Of a level under way there is nothing else: no checkpoint, no place, no state of the level. `IsEverEntered` and the other
 fields of a level are written by the map's functions.
