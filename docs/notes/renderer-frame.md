@@ -18,7 +18,7 @@ Under the frame's mutex (`+0xc98`), in this order. R is the renderer, F the fram
 | 0x7343300 | cascades of the sea or another grid at `R+0x33ae0`, 0x78d0 bytes each (count `R+0x60fc0`), through 0x735dde0 and 0x735e2f0 |
 | 0x7343639 | `R+0x60fd0` (0x40 bytes); the counters of the pass job lists at `[R+0x33340]` go back to 0 |
 | 0x734377a | with two or more scene models, `model_lod_job_a` over all of them, 32 at a time, and the wait for it |
-| 0x7343850 | four view volumes for culling: the main one (0x735d0f0 at `R+0x2e290`), then nearer ones for three distances (`R+0x1d424`, `+0x1d464`, `+0x1d4d4`) at `R+0x33490`, `+0x33620`, `+0x337b0`, each a projection, a view and `frustum_planes_from_matrix` |
+| 0x7343850 | the lights' volume at `R+0x2e290` (0x735d0f0: projection, view, eye), the texture on the ground (the first record of the scene's `+0x2b0`, or the default textures 0x7380470 makes), then three records of 0x190 bytes with a projection from depth 0, a view, an eye and `frustum_planes_from_matrix`: `R+0x33490` the whole main view, `+0x33620` and `+0x337b0` the same view up to `R+0x1d464` and `+0x1d4d4` from its near plane. A fourth projection, up to `R+0x1d424`, is kept on the stack for the shadow maps' cameras. Planes made from last frame's matrices are overwritten at once |
 | 0x73452a0 | with a world (`[R]` not 0): the view from above, below, and two values that fade: `+0x33ad4` and `+0x33ad8` |
 | 0x734599d | the light sets and the sun's shadow maps, below. `R+0x1ddf0` = `+0x33ad8`, C = `[g_gfx_settings+0x308a80]` (the scene's rendering parameters; asserted not null) |
 | 0x734685c | constants from C at `R+0x1f7a0` to `+0x1f84f`, below |
@@ -50,7 +50,7 @@ A light set is 0x70 bytes: dwords at `+0`, `+0x10` to `+0x50` and the byte at `+
 
 | set | view | shadow setup |
 |---|---|---|
-| `R+0x1f5a0` | the nearest volume, `R+0x33490` | `R+0x1f690` |
+| `R+0x1f5a0` | the main view, `R+0x33490` | `R+0x1f690` |
 | `R+0x1f610` | the debug camera's, `[F+0xd0]+0x420`; without one the set is cleared only | `R+0x26a80` |
 | `R+0x33f50` + 0x78d0 a view | `R+0x33af0` + 0x78d0 a view, `R+0x60fc0` of them | `R+0x33fc0` + 0x78d0 a view |
 
