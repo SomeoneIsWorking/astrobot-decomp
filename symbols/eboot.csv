@@ -586,3 +586,6 @@ address,kind,name,note
 0x0074bcb00,code,import_powf,"import stub of powf"
 0x004d0010,function,shadow_splits,"(begins, ends, count; near, far, ratio in xmm0..2): where the sun's shadow maps begin and end, a blend of even and logarithmic steps"
 0x004d03e0,function,shadow_sphere_view,"(eye, projection, view; direction, centre, low, high, 5.25 in xmm0..4): the light's view of a sphere, without perspective"
+0x0074bc130,code,import_tanf,"import stub of tanf"
+0x0073ea920,function,camera_perspective_set,"(camera view; left, right, bottom, top, near, far): its window, planes and perspective projection at +0x60; it checks that they are numbers"
+0x00f4e0e30,data,g_depth_from_zero,"matrix made at first use by view_setup (guard +0x40): clip depth -1..1 to 0..1"
