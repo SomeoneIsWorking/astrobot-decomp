@@ -11,8 +11,8 @@ submodule.
 | `eboot.elf` | functions |
 |---|---|
 | in matched C | 0 of 316,255 (0.000 %), no code bytes |
-| named in the symbol map | 351 of 316,255 (0.111 %) |
-| of these, described by a note | 224 of 316,255 (0.071 %) |
+| named in the symbol map | 369 of 316,255 (0.117 %) |
+| of these, described by a note | 237 of 316,255 (0.075 %) |
 
 Counted by `tools/progress.py`.
 
