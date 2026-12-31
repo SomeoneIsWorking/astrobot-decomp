@@ -277,7 +277,7 @@ The port syncs them (astrobot-linux `astrobot_probe/game_fixes.py`): the draw th
 the consumer worker's kick count once the prepare is done or skipped, and the two jobs wait for
 their own kick count at `draw_extra_geometry_job_kick_count` 0x2b0b24 and
 `draw_geometry_job_kick_count` 0x2b0a1a before running the stage, yielding through
-`plt_scePthreadYield` 0x74bba40.
+`plt_scePthreadYield` 0x74bba40. Its native draw threads (`native/src/draw_thread.*`) keep the same order themselves.
 
 ## GPU time at the Aerial Garden measure spot
 

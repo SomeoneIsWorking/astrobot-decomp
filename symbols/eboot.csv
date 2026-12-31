@@ -618,3 +618,4 @@ address,kind,name,note
 0x0074b70c0,code,import_flip_pending,"import stub of sceVideoOutIsFlipPending"
 0x0074bba30,code,import_usleep,"import stub of sceKernelUsleep"
 0x0074bd070,code,import_suspend_point,"import stub of sceAgcSuspendPoint"
+0x007378440,function,early_graph_run,"(graph, settings): runs the render graph at g_gfx_settings+0x322e10, before stage 0"
