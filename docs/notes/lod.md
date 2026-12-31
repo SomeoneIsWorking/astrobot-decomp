@@ -43,6 +43,20 @@ debug view (0x7353afc, 0x7353da7, colours from `lod_debug_colors`).
 | ratio bias | yes | no | lowered, except the part ratios |
 | level bias | job b only | yes | no |
 
+## What a level is
+
+A level is a set of the model's part groups, not a mesh list of its own. Every part (`ModelPart`, group at `+0x10`) stays in
+the draw request, and the list build leaves out those whose group's flag is 0 (request `+0x18`, `docs/notes/display-list-build.md`).
+
+- Whole model: each LOD entry (`+0x218`, 32 bytes) points at its group flags at `+8`; the request takes that pointer.
+  `general_rock_l_pillar_d` has four groups, one for each level, the finest first, and three parts in each:
+  44,988, 17,994, 8,994 and 2,244 indices. It has no parts with levels of their own (`+0x66` is 0).
+- Per part: the model has `+0x66` such parts at `+0x1d0`, 32 bytes each: levels at `+0`, their count at `+0x16`. A level is
+  32 bytes: group flags at `+0` (`model+0x42` of them), a second set at `+8` (`model+0x38` of them), threshold at `+0x1c`.
+  `model_instance_level_show` (0x700f2b0) writes one level's set into the instance's flags (`+0xd0`, `+0xd8`).
+- `aerial_garden_area_1v_small_leaves` has 58 such parts of three levels and one of a single level, 175 groups in all: 2,891,694, 353,370 and 174,264
+  indices. The thresholds are 0.25, 0.8 and 0.05. The search takes the first one exceeded, so the second level is never chosen.
+
 ## The running maximum
 
 Every LOD ratio above lands in `[[model+0x40]+0x80]+0x8` as a running maximum, the shared object
