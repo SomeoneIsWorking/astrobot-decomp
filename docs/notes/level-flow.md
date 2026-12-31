@@ -48,6 +48,11 @@ States 0x12, 0x16 and 0x18, and which of 0x14, 0x15 and 0x17 is the secret exit,
 otherwise copies it to +0x888 and to `g_play_session`+0x10, clears the session's fields and picks the hub (0xc) for level
 type 7 and 8 or the main level (0xa). The map (6, 8, 7) and `-lvl` (7) meet here.
 
+A level can also be asked for by the console (the PS5's activity cards) or by `-intent`. `sequence_activity_start`
+(0x6e75cb0) checks the request (the first user's save, the level table's activities, the installed chunks, and that the
+title has been passed: +0x948 and `g_play_session`+0x4b1) and puts it in the queue at +0x950; `sequence_activity_take`
+(0x6e766e0) makes the first one the next level (+0x8a8) and forgets the rest.
+
 `start_level` (0x6e79450) starts it: it writes `PlayingLevelId` to the save and asks for a save, except for level type 0xa
 or without a user. A hidden run of 2026-12-31 with `-lvl underwater_aerial_garden` shows the save written right after
 `StartLevel aerial_garden`.
