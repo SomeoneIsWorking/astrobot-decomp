@@ -338,7 +338,7 @@ address,kind,name,note
 0x002314d00,function,ui_toggle_list_find_row,"(handle *out, list, const string *id): the row with this id, null without one"
 0x002322c50,function,ui_plain_list_find_row,"as ui_toggle_list_find_row for ui_selectable_list"
 0x002315100,function,ui_toggle_list_enable_row,"(list, const string *id, bool show, bool cursor, bool at once): makes a row usable (+0x641) and shows it; docs/notes/options-menu.md"
-0x002315f50,function,ui_toggle_list_disable_row,"(list, const string *id, bool hide, bool cursor, bool at once): makes a row unusable and hides it; the cursor goes to the next usable one"
+0x002315f50,function,ui_toggle_list_disable_row,"(list, const string *id, bool hide, bool cursor, bool at once): makes a row unusable and hides it; the cursor goes to the usable one above"
 0x002322dd0,function,ui_plain_list_enable_row,"as ui_toggle_list_enable_row for ui_selectable_list"
 0x002324020,function,ui_plain_list_disable_row,"as ui_toggle_list_disable_row for ui_selectable_list"
 0x002318be0,function,ui_toggle_row_select,"(row, const string *selection id): sets the current selection and snaps its highlight; no callback"

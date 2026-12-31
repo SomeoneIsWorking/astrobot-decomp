@@ -49,7 +49,7 @@ y0 y1 x0 x1 y2 x2 y3 x3 y4 x4 y5 x5 of its 4x4 texel element.
 | `ui_toggle_list_fill`, `ui_plain_list_fill` | 0x2313670, 0x23215e0 | a list's rows from its `Items`, once (+0x718) |
 | `ui_toggle_list_find_row`, `ui_plain_list_find_row` | 0x2314d00, 0x2322c50 | (handle *out, list, string *id); out is null without the row |
 | `ui_toggle_list_enable_row`, `ui_plain_list_enable_row` | 0x2315100, 0x2322dd0 | (list, string *id, show, cursor, at once): the row becomes usable, is shown and the cursor may be on it; the game does it with its HDR row |
-| `ui_toggle_list_disable_row`, `ui_plain_list_disable_row` | 0x2315f50, 0x2324020 | the same the other way: hidden, the cursor on the next usable row |
+| `ui_toggle_list_disable_row`, `ui_plain_list_disable_row` | 0x2315f50, 0x2324020 | the same the other way: hidden, the cursor on the usable row above |
 | `ui_toggle_row_select`, `ui_plain_row_select` | 0x2318be0, 0x2327290 | (row, string *selection id): current index and highlight, no callback |
 | `ui_toggle_row_previous`, `ui_toggle_row_next` | 0x2316a50, 0x2316d00 | steps with wrap, animates, calls the row's callback with a copy of the selection's id |
 | `ui_plain_row_previous`, `ui_plain_row_next` | 0x23250a0, 0x23252e0 | the same for plain rows |
